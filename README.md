@@ -1,6 +1,6 @@
-# 基于注意力机制增强 CNN 的肺炎 X 光片智能辅助诊断系统
+# 智慧医院管理系统（含 AI 肺炎影像辅助诊断）
 
-> 面向医生的肺炎胸片二分类辅助筛查 Web 系统，包含 ResNet50 + ONNX 推理、JWT 鉴权、诊断历史、数据看板、模型实验信息以及 Three.js 全息人体解剖科普模块。
+> 在肺炎 X 光片智能辅助筛查基础上扩展的智慧医院课程示例系统：覆盖患者、挂号、接诊、检查、检验、药房、收费、报告、统计等业务流程，AI 影像筛查作为影像科检查环节的智能模块，保留 ResNet50 + ONNX 推理、JWT 鉴权、Grad-CAM 可视化与全息人体科普。
 
 ---
 
@@ -14,12 +14,12 @@
 
 ## 二、医疗边界与免责声明
 
-本系统仅用于课程演示、教学和科研参考。
+本系统仅用于课程示例、学习和科研参考。
 
 - 仅提供 `NORMAL / PNEUMONIA` 二分类概率；
-- 不提供临床诊断、治疗建议或处方；
-- 不解析 DICOM，不接入 PACS/HIS；
-- 不建立患者主索引，不管理挂号、住院、随访等流程；
+- 不提供真实临床诊断、治疗建议或用药决策；示例处方仅用于业务流程学习；
+- 不解析 DICOM，不接入真实 PACS/HIS；
+- 患者信息均为脱敏示例数据，挂号、收费、药房等流程仅用于课程示例；
 - Grad-CAM 仅表示模型关注区域，不代表病灶边界；
 - 系统结果不得替代执业医师结合病史、体征、实验室检查和影像学作出的综合判断。
 
@@ -39,6 +39,13 @@
 | Vue3 前端 | 已完成 | 登录、工作台、历史、看板、模型信息 |
 | Three.js 全息人体 | 已完成 | GLB 模型、全息材质、OrbitControls、胸部热区 |
 | 结果图片导出 | 已完成 | html2canvas 2 倍分辨率 PNG 导出 |
+| 医院业务数据库 | 已完成 | 12 张业务表 + 用户/历史记录字段扩展，幂等迁移 |
+| 患者 / 挂号管理 | 已完成 | 脱敏患者主索引、编号自动生成、挂号状态流转与接诊 |
+| 独立病历模块 | 已完成 | `/records` 电子病历书写、AI 参考、开方、完成与归档 |
+| 用户 / 科室管理 | 已完成 | 五角色权限、科室 CRUD、账号启停 |
+| 收费 / 药房管理 | 已完成 | 账单与缴费幂等、原子扣库存、库存预警 |
+| 示例种子数据 | 已完成 | `python -m src.backend.seed_demo` 可重复执行 |
+| 接口契约 | 已完成 | `docs/D0_接口契约.md` |
 
 ---
 
@@ -46,7 +53,11 @@
 
 ### 1. 医生登录与 JWT 鉴权
 
-- 预置演示账号：`doctor / 123456`；
+- 登录页浅蓝提示条展示全部常用示例账号，点击即自动填充：
+  - 医生：`doctor / 123456`
+  - 管理员：`admin / 123456`
+  - 收费员：`cashier / 123456`
+  - 药师：`pharmacist / 123456`
 - 登录成功后签发 JWT；
 - Token 保存在 `sessionStorage`，不使用 `localStorage`；
 - 路由守卫保护业务页面；
@@ -90,7 +101,15 @@
 - E1 骨干对比、E2 注意力负结果、E3 增强消融、E7 部署量化；
 - 真实 Grad-CAM 样例。
 
-### 6. Three.js 全息人体科普
+### 6. 门诊挂号与独立病历模块
+
+- 挂号列表操作列区分主操作与“更多”：接诊、继续接诊、查看病历、完成为主按钮；取消、编辑、删除收纳到下拉菜单；
+- `接诊` 在当前页快捷抽屉中直接开始书写病历；
+- `继续接诊` / `查看病历` 跳转独立模块 `/records?registrationId=<id>`；
+- 病历模块左侧为个人待办列表，右侧完成患者信息核对、AI 结果参考、电子病历书写、开方、完成与归档；
+- 医生只看个人数据，管理员可处理全院数据；医生不访问收费与药房管理。
+
+### 7. Three.js 全息人体科普
 
 - 加载 `frontend/public/models/human.glb`；
 - 保留原始骨骼与肌肉贴图和法线贴图；
@@ -108,7 +127,15 @@
 
 | 路由 | 页面 | 说明 |
 |---|---|---|
-| `/login` | 登录页 | 磨砂玻璃卡片、演示账号、免责声明 |
+| `/login` | 登录页 | 左侧品牌海报保持不变，右侧工具化表单、示例账号 Alert |
+| `/home` | 工作台首页 | 按角色展示待办与快捷入口 |
+| `/registrations` | 挂号管理 | 主操作 + 更多下拉，接诊直达病历抽屉 |
+| `/records` | 病历管理 | 独立电子病历模块，支持 `?registrationId=<id>` 深链 |
+| `/patients` | 患者管理 | 脱敏患者主索引 |
+| `/bills` | 收费管理 | ADMIN / CASHIER |
+| `/drugs` | 药房管理 | ADMIN / PHARMACIST |
+| `/users` | 用户管理 | ADMIN |
+| `/departments` | 科室管理 | ADMIN |
 | `/workspace` | 辅助筛查工作台 | 上传、分析、结果、Grad-CAM、导出 |
 | `/holo-body` | 全息人体科普 | GLB 3D 人体、胸部热区、科普卡片 |
 | `/history` | 历史记录 | 分页、筛选、详情、删除 |
@@ -239,7 +266,7 @@
 | 测试纪律 | 测试集只做最终一次性评估 |
 | 类别顺序 | 0 = NORMAL，1 = PNEUMONIA |
 
-数据为公开、去标识化数据，仅用于课程学习、科研与教学演示。
+数据为公开、去标识化数据，仅用于课程学习与科研参考。
 
 ---
 
@@ -381,7 +408,7 @@ created_at
 - 数据库：SQLite；
 - 默认文件：`data/app.db`；
 - 外键开启；
-- 删除用户时级联删除历史记录；
+- 用户删除改为禁用，历史记录与业务流水保留；
 - 历史记录只允许当前用户访问和删除。
 ---
 
@@ -392,26 +419,31 @@ created_at
 推荐使用项目内 Python 3.12 环境：
 
 ```powershell
-cd "E:\2026pneumonia-xray-attention-cnn Public"
-.\.backend-venv\python.exe -m pip install -r requirements.txt
+cd "D:\QQ\肺炎X光片智能辅助诊断系统"
+.\.backend-venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+初始化示例数据（幂等，可重复执行）：
+
+```powershell
+.\.backend-venv\Scripts\python.exe -m src.backend.seed_demo
 ```
 
 启动后端：
 
 ```powershell
-cd "E:\2026pneumonia-xray-attention-cnn Public"
 powershell -ExecutionPolicy Bypass -File .\run_backend.ps1
 ```
 
 或直接运行：
 
 ```powershell
-.\.backend-venv\python.exe -m uvicorn src.backend.main:app --host 127.0.0.1 --port 18080 --reload
+.\.backend-venv\Scripts\python.exe -m uvicorn src.backend.main:app --host 127.0.0.1 --port 18080 --reload
 ```
 ### 2. 前端
 
 ```powershell
-cd "E:\2026pneumonia-xray-attention-cnn Public\frontend"
+cd "D:\QQ\肺炎X光片智能辅助诊断系统\frontend"
 npm install
 npm run dev
 ```
@@ -419,7 +451,7 @@ npm run dev
 或使用脚本：
 
 ```powershell
-cd "E:\2026pneumonia-xray-attention-cnn Public"
+cd "D:\QQ\肺炎X光片智能辅助诊断系统"
 powershell -ExecutionPolicy Bypass -File .\run_frontend.ps1
 ```
 
@@ -431,14 +463,30 @@ powershell -ExecutionPolicy Bypass -File .\run_frontend.ps1
 Swagger：http://127.0.0.1:18080/docs
 ```
 
-### 4. 演示账号
+### 4. 示例账号
 
 ```text
-账号：doctor
-密码：123456
+doctor      / 123456   （DOCTOR，医生视角：个人待办、接诊、病历、开方）
+physician   / 123456   （DOCTOR）
+technician  / 123456   （TECHNICIAN）
+pharmacist  / 123456   （PHARMACIST）
+cashier     / 123456   （CASHIER）
+admin       / 123456   （ADMIN，管理员视角：可查看全部模块）
 ```
 
-后端首次启动时会自动创建该账号。
+后端首次启动时会自动创建 `doctor` 账号，其余角色账号由 `seed_demo` 创建。
+医生登录后只能看到患者、挂号和个人工作台；收费、药房、用户与科室管理由对应角色进入。
+工作台首页为 `/home`，面包屑“首页”也指向该页。
+
+### 5. 推荐示例流程（医生视角，约 3–5 分钟）
+
+1. 打开 `/login`，点击示例账号 `doctor / 123456` 自动填充；阅读《系统使用与职责声明》满 5 秒后勾选并登录。
+2. 进入 `/home`，先展示右上角“示例数据模式”角标和“角色: 医生 | 科室: 呼吸内科”，再看 4 张个人待办卡片。
+3. 点击“我的候诊队列”进入挂号管理，找到状态为“候诊”的记录，点击操作列的“接诊”，右侧直接打开接诊抽屉。
+4. 在抽屉中依次展示：查看患者主诉 → 开检查申请（影像科 AI 筛查）→ 写病历 → 开处方（生成待缴费账单）→ 完成就诊 → 归档病历。
+5. 切到“辅助筛查”页上传一张胸片，展示概率、阈值 `0.5101` 与 Grad-CAM 关注区域；说明结果仅作辅助参考。
+6. 需要展示全院模块时，退出后改用 `admin / 123456` 登录，可查看收费、药房、用户与科室管理；收费缴费和药房发药可用 `cashier`、`pharmacist` 账号展示。
+
 ---
 
 ## 十五、关键配置
@@ -446,10 +494,27 @@ Swagger：http://127.0.0.1:18080/docs
 | 环境变量 | 默认值 | 说明 |
 |---|---|---|
 | `DATABASE_URL` | `sqlite:///.../data/app.db` | SQLite 地址 |
-| `JWT_SECRET_KEY` | 课程演示密钥 | 生产环境必须修改 |
+| `JWT_SECRET_KEY` | 课程示例密钥 | 生产环境必须修改 |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `120` | JWT 有效期 |
 | `CORS_ORIGINS` | `http://localhost:15173,http://127.0.0.1:15173` | 允许跨域前端 |
+| `DATA_MODE` | `demo` | `demo` 允许示例账号与 `seed_demo`；`formal` 禁止写入任何示例数据 |
 | `VITE_API_BASE_URL` | `/api` | 前端 Axios 基础路径 |
+| `VITE_DATA_MODE` | `demo` | 后端接口返回前的角标默认值，仅影响首屏闪烁 |
+
+### 示例 / 正式模式切换
+
+```powershell
+# 示例模式（默认）：首次启动自动创建 doctor 账号，可运行 seed_demo
+$env:DATA_MODE = 'demo'
+.\.backend-venv\Scripts\python.exe -m uvicorn src.backend.main:app --host 127.0.0.1 --port 18080 --reload
+.\.backend-venv\Scripts\python.exe -m src.backend.seed_demo
+
+# 正式模式：不创建示例账号，seed_demo 直接拒绝执行
+$env:DATA_MODE = 'formal'
+.\.backend-venv\Scripts\python.exe -m uvicorn src.backend.main:app --host 127.0.0.1 --port 18080 --reload
+```
+
+后端通过 `GET /api/system/config` 返回 `data_mode / demo_mode / seed_demo_allowed`，前端据此控制“示例数据模式”角标显隐；`/api/health` 也包含同名字段。业务接口、鉴权和 AI 推理不受该开关影响。
 
 Vite 开发代理：
 
@@ -481,7 +546,7 @@ Vite 开发代理：
 4. 历史记录未持久化原图和热力图，仅保存分类与概率信息。
 5. `human.glb` 为单一人体网格，没有独立肺和气管节点；当前胸部热区使用 3D 锚点。
 6. 3D 模型约 18 MB，首次加载时间受网络和磁盘性能影响。
-7. 项目为课程演示系统，不具备医疗器械注册或临床使用资质。
+7. 项目为课程示例系统，不具备医疗器械注册或临床使用资质。
 ---
 
 ## 十八、测试与验收要点
@@ -522,4 +587,4 @@ Vite 开发代理：
 - 在线模型：`resnet50_baseline` · ONNX FP32
 - 前端主视觉：深蓝医疗科技风 + 极光青 + Glassmorphism + Three.js 全息人体
 
-> 本项目仅用于课程学习、科研和教学演示，不用于临床诊断或商业医疗用途。
+> 本项目仅用于课程学习与科研参考，不用于临床诊断或商业医疗用途。

@@ -41,7 +41,7 @@ export const useUserStore = defineStore('user', () => {
   const displayName = computed(
     () => user.value?.full_name || user.value?.username || '医生',
   )
-  const doctorTitle = computed(() => user.value?.title || '医疗演示账号')
+  const doctorTitle = computed(() => user.value?.title || '医师账号')
   const doctorAffiliation = computed(() => {
     const parts = [user.value?.department, user.value?.hospital].filter(Boolean)
     return parts.join(' · ')

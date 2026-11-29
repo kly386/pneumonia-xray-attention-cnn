@@ -1,5 +1,5 @@
 ﻿<script setup>
-import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Avatar,
@@ -15,11 +15,13 @@ import { ElMessage } from 'element-plus'
 
 import http from '@/api/http'
 import AppDisclaimer from '@/components/AppDisclaimer.vue'
+import { useSystemStore } from '@/stores/system'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const systemStore = useSystemStore()
 
 const LAST_USERNAME_KEY = 'pneumonia_last_username'
 
@@ -37,10 +39,15 @@ const captcha = reactive({
 })
 
 const agreementVisible = ref(false)
-const agreementRead = ref(false)
 const agreementChecked = ref(false)
-const agreementCountdown = ref(5)
-let agreementTimer = null
+
+// 常用角色示例账号，点击即填充登录表单。
+const demoAccounts = [
+  { label: '医生', username: 'doctor' },
+  { label: '管理员', username: 'admin' },
+  { label: '收费员', username: 'cashier' },
+  { label: '药师', username: 'pharmacist' },
+]
 
 const form = reactive({
   username: '',
@@ -165,13 +172,13 @@ function resolveRedirect() {
     return redirect
   }
 
-  return '/workspace'
+  return '/home'
 }
 
-function fillDemoAccount() {
+function fillAccount(username, password = '123456') {
   mode.value = 'login'
-  form.username = 'doctor'
-  form.password = '123456'
+  form.username = username
+  form.password = password
   formRef.value?.clearValidate()
 }
 
@@ -241,39 +248,6 @@ async function loadCaptcha() {
 
 function openAgreement() {
   agreementVisible.value = true
-  startAgreementCountdown()
-}
-
-function startAgreementCountdown() {
-  if (agreementRead.value) return
-
-  clearInterval(agreementTimer)
-  agreementCountdown.value = 5
-  agreementChecked.value = false
-
-  agreementTimer = setInterval(() => {
-    agreementCountdown.value -= 1
-    if (agreementCountdown.value <= 0) {
-      clearInterval(agreementTimer)
-      agreementTimer = null
-      agreementCountdown.value = 0
-      agreementRead.value = true
-    }
-  }, 1000)
-}
-
-function onAgreementChecked(value) {
-  if (value && !agreementRead.value) {
-    agreementChecked.value = false
-    ElMessage.warning('请先完整阅读职责声明并停留 5 秒后再勾选')
-  }
-}
-
-function onAgreementClosed() {
-  if (agreementRead.value) return
-  clearInterval(agreementTimer)
-  agreementTimer = null
-  agreementCountdown.value = 5
 }
 
 async function checkBackendStatus() {
@@ -335,10 +309,7 @@ onMounted(() => {
   }
   checkBackendStatus()
   loadCaptcha()
-})
-
-onBeforeUnmount(() => {
-  clearInterval(agreementTimer)
+  systemStore.loadSystemConfig()
 })
 </script>
 
@@ -381,27 +352,29 @@ onBeforeUnmount(() => {
           <span
             class="status-dot"
             :class="{
+              'is-online': backendOnline === true,
               'is-offline': backendOnline === false,
               'is-checking': backendOnline === null,
             }"
           ></span>
-          <span v-if="backendOnline === true">AI 推理服务在线</span>
-          <span v-else-if="backendOnline === false">后端服务未连接</span>
-          <span v-else>正在检查 AI 服务…</span>
-          <span class="brand-status__divider"></span>
-          <span>Threshold 0.5101</span>
+          <span v-if="backendOnline === true">系统服务运行正常</span>
+          <span v-else-if="backendOnline === false">系统服务暂未连接</span>
+          <span v-else>正在检查系统服务…</span>
         </div>
       </section>
 
       <section class="login-panel">
         <div class="login-panel__header">
+          <span v-if="systemStore.isDemoDataMode" class="data-mode-chip">
+            示例数据模式
+          </span>
           <span class="secure-pill">
             <span class="secure-pill__dot"></span>
             SECURE DOCTOR ACCESS
           </span>
-          <h2>{{ mode === 'login' ? '医生登录' : '医生注册' }}</h2>
+          <h2>{{ mode === 'login' ? '系统登录' : '医生注册' }}</h2>
           <p v-if="mode === 'login'">
-            使用已注册的医生账号进入辅助筛查工作台。
+            使用医院账号进入门诊与辅助筛查工作台。
           </p>
           <p v-else>
             完善真实医生资料后将持久保存到系统数据库，用于筛查记录归属。
@@ -460,6 +433,25 @@ onBeforeUnmount(() => {
             />
           </el-form-item>
 
+          <div v-if="systemStore.isDemoDataMode" class="demo-alert">
+            <div class="demo-alert__head">
+              <strong>示例账号</strong>
+              <span>点击任一账号可自动填充</span>
+            </div>
+            <div class="demo-account-grid">
+              <button
+                v-for="account in demoAccounts"
+                :key="account.username"
+                type="button"
+                class="demo-account-chip"
+                @click="fillAccount(account.username)"
+              >
+                <span>{{ account.label }}</span>
+                <code>{{ account.username }} / 123456</code>
+              </button>
+            </div>
+          </div>
+
           <el-form-item label="图形验证码" prop="captcha_code">
             <div class="captcha-row">
               <el-input
@@ -486,19 +478,12 @@ onBeforeUnmount(() => {
           </el-form-item>
 
           <div class="agreement-row">
-            <el-checkbox
-              v-model="agreementChecked"
-              :disabled="!agreementRead"
-              @change="onAgreementChecked"
-            >
+            <el-checkbox v-model="agreementChecked">
               我已阅读并同意
             </el-checkbox>
             <button type="button" class="agreement-link" @click="openAgreement">
               《系统使用与职责声明》
             </button>
-            <span v-if="!agreementRead" class="agreement-countdown">
-              {{ agreementVisible ? `请阅读 ${agreementCountdown}s` : '点击声明并停留 5 秒' }}
-            </span>
           </div>
 
           <el-button
@@ -506,7 +491,6 @@ onBeforeUnmount(() => {
             type="primary"
             size="large"
             :loading="loading"
-            :disabled="!agreementChecked"
             @click="handleLogin"
           >
             {{ loading ? '正在验证身份…' : '进入辅助筛查系统' }}
@@ -624,19 +608,12 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="agreement-row">
-            <el-checkbox
-              v-model="agreementChecked"
-              :disabled="!agreementRead"
-              @change="onAgreementChecked"
-            >
+            <el-checkbox v-model="agreementChecked">
               我已阅读并同意
             </el-checkbox>
             <button type="button" class="agreement-link" @click="openAgreement">
               《系统使用与职责声明》
             </button>
-            <span v-if="!agreementRead" class="agreement-countdown">
-              {{ agreementVisible ? `请阅读 ${agreementCountdown}s` : '点击声明并停留 5 秒' }}
-            </span>
           </div>
 
           <el-button
@@ -644,19 +621,12 @@ onBeforeUnmount(() => {
             type="primary"
             size="large"
             :loading="registering"
-            :disabled="!agreementChecked"
             @click="handleRegister"
           >
             {{ registering ? '正在保存医生资料…' : '注册并保存医生资料' }}
           </el-button>
         </el-form>
 
-        <div class="demo-account">
-          <span>课程演示账号</span>
-          <button type="button" @click="fillDemoAccount">
-            doctor / 123456
-          </button>
-        </div>
       </section>
     </div>
 
@@ -670,15 +640,14 @@ onBeforeUnmount(() => {
       width="min(620px, 92vw)"
       :close-on-click-modal="false"
       append-to-body
-      @closed="onAgreementClosed"
     >
       <div class="agreement-content">
         <p class="agreement-intro">
-          在使用本课程演示系统前，请完整阅读以下声明。阅读满 5 秒后方可勾选同意。
+          在使用本系统前，请阅读以下职责声明，并在表单中勾选确认。
         </p>
         <ol>
           <li>
-            本系统用于《人工智能原理与实践》课程演示、教学与科研参考，
+            本系统用于《人工智能原理与实践》课程学习与科研参考，
             不构成医疗器械或临床诊断工具。
           </li>
           <li>
@@ -701,21 +670,12 @@ onBeforeUnmount(() => {
             系统开发者与课程组不承担临床责任。
           </li>
         </ol>
-        <p class="agreement-countdown-hint">
-          <template v-if="!agreementRead">
-            请在文档上停留阅读，剩余 <strong>{{ agreementCountdown }}</strong> 秒后可勾选同意。
-          </template>
-          <template v-else>
-            已阅读满 5 秒，可以勾选同意并继续。
-          </template>
-        </p>
       </div>
 
       <template #footer>
         <el-button @click="agreementVisible = false">关闭</el-button>
         <el-button
           type="primary"
-          :disabled="!agreementRead"
           @click="agreementChecked = true; agreementVisible = false"
         >
           我已阅读，同意
@@ -931,14 +891,19 @@ onBeforeUnmount(() => {
   align-items: center;
   margin-top: 28px;
   color: var(--color-text-soft);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
 }
 
-.brand-status__divider {
-  width: 1px;
-  height: 11px;
-  background: rgba(255, 255, 255, 0.13);
+.brand-status .status-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--color-success);
+  border-radius: 50%;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--color-success) 60%, transparent);
+}
+
+.brand-status .status-dot.is-online {
+  background: var(--color-success);
 }
 
 .login-panel {
@@ -951,6 +916,18 @@ onBeforeUnmount(() => {
 
 .login-panel__header {
   margin-bottom: 30px;
+}
+
+.data-mode-chip {
+  display: inline-flex;
+  padding: 5px 10px;
+  margin-right: 8px;
+  color: var(--color-warning);
+  font-size: 11px;
+  font-weight: 650;
+  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 32%, transparent);
+  border-radius: var(--radius-pill);
 }
 
 .secure-pill {
@@ -991,28 +968,34 @@ onBeforeUnmount(() => {
 }
 
 .auth-switch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  padding: 5px;
-  margin-bottom: 22px;
-  background: rgba(2, 6, 23, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
+  display: flex;
+  gap: 20px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .auth-switch__item {
-  padding: 9px 12px;
+  position: relative;
+  padding: 0 2px 10px;
   color: var(--color-text-muted);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   background: transparent;
   border: 0;
-  border-radius: 9px;
-  transition:
-    color var(--transition-fast),
-    background var(--transition-fast);
+  transition: color var(--transition-fast);
+}
+
+.auth-switch__item::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  content: '';
+  background: transparent;
+  border-radius: 2px;
+  transition: background var(--transition-fast);
 }
 
 .auth-switch__item:hover {
@@ -1020,9 +1003,11 @@ onBeforeUnmount(() => {
 }
 
 .auth-switch__item.is-active {
-  color: #06121f;
-  background: linear-gradient(105deg, #22d3ee, #60a5fa);
-  box-shadow: 0 6px 18px rgba(6, 182, 212, 0.24);
+  color: var(--color-primary-strong);
+}
+
+.auth-switch__item.is-active::after {
+  background: linear-gradient(90deg, var(--color-primary), var(--color-primary-strong));
 }
 
 .register-form :deep(.el-form-item) {
@@ -1090,10 +1075,14 @@ onBeforeUnmount(() => {
   flex: 1;
 }
 
+.captcha-row :deep(.el-input__wrapper) {
+  min-height: 48px;
+}
+
 .captcha-image {
   display: grid;
-  flex: 0 0 140px;
-  height: 42px;
+  flex: 0 0 152px;
+  height: 48px;
   padding: 0;
   overflow: hidden;
   cursor: pointer;
@@ -1149,10 +1138,68 @@ onBeforeUnmount(() => {
   text-decoration: underline;
 }
 
-.agreement-countdown {
-  width: 100%;
-  color: var(--color-warning);
+.demo-alert {
+  padding: 12px 14px;
+  margin-bottom: 20px;
+  background: color-mix(in srgb, var(--color-primary) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 22%, transparent);
+  border-radius: 10px;
+}
+
+.demo-alert__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+
+.demo-alert__head strong {
+  color: var(--color-primary-strong);
+  font-size: 12px;
+}
+
+.demo-alert__head span {
+  color: var(--color-text-faint);
   font-size: 10px;
+}
+
+.demo-account-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.demo-account-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  text-align: left;
+  cursor: pointer;
+  background: rgba(2, 6, 23, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  transition:
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.demo-account-chip:hover {
+  background: color-mix(in srgb, var(--color-primary) 10%, rgba(2, 6, 23, 0.28));
+  border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+}
+
+.demo-account-chip span {
+  color: var(--color-text-soft);
+  font-size: 10px;
+}
+
+.demo-account-chip code {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .agreement-content {
@@ -1179,17 +1226,6 @@ onBeforeUnmount(() => {
   margin-bottom: 8px;
 }
 
-.agreement-countdown-hint {
-  margin: 14px 0 0;
-  padding: 10px 12px;
-  color: var(--color-warning);
-  font-size: 12px;
-  text-align: center;
-  background: color-mix(in srgb, var(--color-warning) 10%, transparent);
-  border: 1px dashed color-mix(in srgb, var(--color-warning) 35%, transparent);
-  border-radius: 10px;
-}
-
 .login-button {
   width: 100%;
   height: 47px;
@@ -1203,34 +1239,6 @@ onBeforeUnmount(() => {
 .login-button:hover {
   background: linear-gradient(105deg, #22d3ee, #60a5fa);
   box-shadow: 0 14px 34px rgba(6, 182, 212, 0.28);
-}
-
-.demo-account {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: center;
-  padding: 10px 12px;
-  margin-top: 18px;
-  font-size: 10px;
-  color: var(--color-text-faint);
-  background: rgba(6, 182, 212, 0.035);
-  border: 1px dashed rgba(6, 182, 212, 0.15);
-  border-radius: 10px;
-}
-
-.demo-account button {
-  padding: 0;
-  color: var(--color-primary-strong);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-}
-
-.demo-account button:hover {
-  text-decoration: underline;
 }
 
 .login-disclaimer {
@@ -1305,33 +1313,9 @@ onBeforeUnmount(() => {
     font-size: 27px;
   }
 
-  .demo-account {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: center;
-  padding: 10px 12px;
-  margin-top: 18px;
-  font-size: 10px;
-  color: var(--color-text-faint);
-  background: rgba(6, 182, 212, 0.035);
-  border: 1px dashed rgba(6, 182, 212, 0.15);
-  border-radius: 10px;
-}
-
-.demo-account button {
-  padding: 0;
-  color: var(--color-primary-strong);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-}
-
-.demo-account button:hover {
-  text-decoration: underline;
-}
+  .demo-account-grid {
+    grid-template-columns: 1fr;
+  }
 
   .register-grid {
     grid-template-columns: 1fr;

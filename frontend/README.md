@@ -4,7 +4,7 @@
 
 ## 页面
 
-- `/login`：医生登录、演示账号填充、免责声明
+- `/login`：医生登录、示例账号填充、免责声明
 - `/workspace`：影像上传、X 光扫描动画、ONNX 预测、结果与 PNG 导出
 - `/holo-body`：Three.js 全息人体、OrbitControls、胸部热区、科普卡片
 - `/history`：历史记录分页、筛选、详情和删除
@@ -65,7 +65,7 @@ src/
 └─ views/         业务页面
 ```
 
-## 演示账号
+## 示例账号
 
 ```text
 doctor / 123456

@@ -168,6 +168,8 @@ class HistoryItem(BaseModel):
     heatmap_url: Optional[str] = ""
     doctor_label: Optional[Literal["NORMAL", "PNEUMONIA"]] = None
     use_ai_judgement: Optional[bool] = None
+    patient_id: Optional[int] = None
+    study_id: Optional[int] = None
     created_at: datetime
 
 
@@ -243,3 +245,155 @@ class MessageResponse(BaseModel):
     """通用消息响应。"""
 
     message: str
+
+
+# ---------------------------------------------------------------------------
+# 医院业务模块请求模型（D0 契约）
+# ---------------------------------------------------------------------------
+
+
+class DepartmentCreate(BaseModel):
+    """新建科室。"""
+
+    name: str = Field(min_length=1, max_length=64)
+    code: str = Field(min_length=1, max_length=32)
+    type: str = Field(default="OUTPATIENT", max_length=16)
+
+
+class DepartmentUpdate(BaseModel):
+    """更新科室。"""
+
+    name: Optional[str] = Field(default=None, min_length=1, max_length=64)
+    code: Optional[str] = Field(default=None, min_length=1, max_length=32)
+    type: Optional[str] = Field(default=None, min_length=1, max_length=16)
+
+
+class AdminUserCreate(BaseModel):
+    """管理员创建医院账号。"""
+
+    username: str = Field(min_length=3, max_length=64)
+    password: str = Field(min_length=6, max_length=72)
+    role: str = Field(default="DOCTOR", max_length=16)
+    department_id: Optional[int] = None
+    full_name: Optional[str] = Field(default=None, max_length=64)
+    title: Optional[str] = Field(default=None, max_length=64)
+    department: Optional[str] = Field(default=None, max_length=128)
+    hospital: Optional[str] = Field(default=None, max_length=255)
+    license_no: Optional[str] = Field(default=None, max_length=64)
+    phone: Optional[str] = Field(default=None, max_length=32)
+
+
+class AdminUserUpdate(BaseModel):
+    """管理员更新医院账号。"""
+
+    username: Optional[str] = Field(default=None, min_length=3, max_length=64)
+    password: Optional[str] = Field(default=None, min_length=6, max_length=72)
+    role: Optional[str] = Field(default=None, max_length=16)
+    department_id: Optional[int] = None
+    full_name: Optional[str] = Field(default=None, max_length=64)
+    title: Optional[str] = Field(default=None, max_length=64)
+    department: Optional[str] = Field(default=None, max_length=128)
+    hospital: Optional[str] = Field(default=None, max_length=255)
+    license_no: Optional[str] = Field(default=None, max_length=64)
+    phone: Optional[str] = Field(default=None, max_length=32)
+    is_active: Optional[bool] = None
+
+
+class PatientCreate(BaseModel):
+    """新建脱敏患者。"""
+
+    name_masked: str = Field(min_length=1, max_length=64)
+    patient_no: Optional[str] = Field(default=None, max_length=32)
+    gender: Optional[str] = Field(default=None, max_length=16)
+    birth_date: Optional[str] = Field(default=None, max_length=16)
+    phone: Optional[str] = Field(default=None, max_length=32)
+    address: Optional[str] = Field(default=None, max_length=255)
+
+
+class PatientUpdate(BaseModel):
+    """更新脱敏患者。"""
+
+    name_masked: Optional[str] = Field(default=None, min_length=1, max_length=64)
+    patient_no: Optional[str] = Field(default=None, min_length=1, max_length=32)
+    gender: Optional[str] = Field(default=None, max_length=16)
+    birth_date: Optional[str] = Field(default=None, max_length=16)
+    phone: Optional[str] = Field(default=None, max_length=32)
+    address: Optional[str] = Field(default=None, max_length=255)
+
+
+class RegistrationCreate(BaseModel):
+    """新建挂号。"""
+
+    patient_id: int = Field(gt=0)
+    doctor_id: int = Field(gt=0)
+    department_id: Optional[int] = None
+
+
+class RegistrationUpdate(BaseModel):
+    """修改挂号基础信息（仅候诊状态可改）。"""
+
+    patient_id: Optional[int] = Field(default=None, gt=0)
+    doctor_id: Optional[int] = Field(default=None, gt=0)
+    department_id: Optional[int] = Field(default=None, gt=0)
+
+
+class BillCreate(BaseModel):
+    """新建收费项目。"""
+
+    patient_id: int = Field(gt=0)
+    item_type: str = Field(min_length=1, max_length=16)
+    item_id: int = Field(gt=0)
+    amount: float = Field(gt=0)
+
+
+class BillUpdate(BaseModel):
+    """修改未缴费账单。"""
+
+    patient_id: Optional[int] = Field(default=None, gt=0)
+    item_type: Optional[str] = Field(default=None, min_length=1, max_length=16)
+    item_id: Optional[int] = Field(default=None, gt=0)
+    amount: Optional[float] = Field(default=None, gt=0)
+
+
+class DrugCreate(BaseModel):
+    """新建药品。"""
+
+    name: str = Field(min_length=1, max_length=128)
+    spec: Optional[str] = Field(default=None, max_length=64)
+    price: float = Field(default=0.0, ge=0)
+    stock: int = Field(default=0, ge=0)
+
+
+class DrugUpdate(BaseModel):
+    """更新药品目录与库存。"""
+
+    name: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    spec: Optional[str] = Field(default=None, max_length=64)
+    price: Optional[float] = Field(default=None, ge=0)
+    stock: Optional[int] = Field(default=None, ge=0)
+
+
+class DrugDispense(BaseModel):
+    """药房发药。"""
+
+    quantity: int = Field(gt=0)
+    visit_id: int = Field(gt=0)
+    patient_id: Optional[int] = Field(default=None, gt=0)
+    usage: Optional[str] = Field(default=None, max_length=255)
+    pay_status: str = Field(default="UNPAID", max_length=16)
+
+
+class VisitRecordUpdate(BaseModel):
+    """医生在接诊抽屉里书写电子病历。"""
+
+    chief_complaint: Optional[str] = Field(default=None, max_length=255)
+    present_illness: Optional[str] = Field(default=None, max_length=1000)
+    diagnosis: Optional[str] = Field(default=None, max_length=255)
+
+
+class PrescriptionOrderCreate(BaseModel):
+    """医生开具处方，药房后续发药扣库存。"""
+
+    drug_id: int = Field(gt=0)
+    quantity: int = Field(gt=0)
+    usage: Optional[str] = Field(default=None, max_length=255)

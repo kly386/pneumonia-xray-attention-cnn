@@ -1,18 +1,25 @@
 ﻿<script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter, RouterLink, RouterView } from 'vue-router'
 import {
   Avatar,
+  Box,
   Clock,
+  Coin,
   Cpu,
+  Document,
   EditPen,
   Expand,
+  Files,
+  HomeFilled,
   Monitor,
   Moon,
+  OfficeBuilding,
   Reading,
   Sunny,
   SwitchButton,
   TrendCharts,
+  User,
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 
@@ -20,12 +27,18 @@ import http from '@/api/http'
 import AppDisclaimer from '@/components/AppDisclaimer.vue'
 import { requestPageTour } from '@/composables/usePageTour'
 import { useTheme } from '@/composables/useTheme'
+import { useSystemStore } from '@/stores/system'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const systemStore = useSystemStore()
 const { isDark, toggleTheme } = useTheme()
+
+onMounted(() => {
+  systemStore.loadSystemConfig()
+})
 const sidebarCollapsed = ref(false)
 
 function collapseSidebar() {
@@ -85,97 +98,247 @@ async function saveProfile() {
   }
 }
 
-const navItems = [
+const allNavGroups = [
   {
-    label: '辅助筛查',
-    caption: '影像上传与 AI 分析',
-    path: '/workspace',
-    icon: Monitor,
+    label: '概览',
+    items: [
+      {
+        label: '工作台首页',
+        caption: '按角色展示工作待办',
+        path: '/home',
+        icon: HomeFilled,
+      },
+      {
+        label: '数据看板',
+        caption: '筛查统计与趋势',
+        path: '/dashboard',
+        icon: TrendCharts,
+      },
+    ],
   },
   {
-    label: '全息人体',
-    caption: '肺部互动科普',
-    path: '/holo-body',
-    icon: Avatar,
+    label: '门诊业务',
+    items: [
+      {
+        label: '挂号管理',
+        caption: '门诊挂号与接诊',
+        path: '/registrations',
+        icon: Files,
+        roles: ['ADMIN', 'DOCTOR'],
+      },
+      {
+        label: '患者管理',
+        caption: '脱敏患者主索引',
+        path: '/patients',
+        icon: User,
+        roles: ['ADMIN', 'DOCTOR'],
+      },
+      {
+        label: '病历管理',
+        caption: '电子病历书写与归档',
+        path: '/records',
+        icon: Document,
+        roles: ['ADMIN', 'DOCTOR'],
+      },
+      {
+        label: '处方管理',
+        caption: '请在病历中开具处方',
+        icon: Reading,
+        roles: ['ADMIN', 'DOCTOR'],
+        disabled: true,
+      },
+      {
+        label: '收费管理',
+        caption: '账单与缴费流水',
+        path: '/bills',
+        icon: Coin,
+        roles: ['ADMIN', 'CASHIER'],
+      },
+      {
+        label: '药房管理',
+        caption: '药品库存与发药',
+        path: '/drugs',
+        icon: Box,
+        roles: ['ADMIN', 'PHARMACIST'],
+      },
+    ],
   },
   {
-    label: '历史记录',
-    caption: '查看既往筛查结果',
-    path: '/history',
-    icon: Clock,
+    label: 'AI 辅助',
+    items: [
+      {
+        label: '辅助筛查',
+        caption: '影像上传与 AI 分析',
+        path: '/workspace',
+        icon: Monitor,
+      },
+      {
+        label: '历史记录',
+        caption: '查看既往筛查结果',
+        path: '/history',
+        icon: Clock,
+      },
+      {
+        label: '全息人体',
+        caption: '肺部互动科普',
+        path: '/holo-body',
+        icon: Avatar,
+      },
+    ],
   },
   {
-    label: '数据看板',
-    caption: '筛查统计与趋势',
-    path: '/dashboard',
-    icon: TrendCharts,
-  },
-  {
-    label: '模型信息',
-    caption: '指标与实验结论',
-    path: '/model-info',
-    icon: Cpu,
+    label: '系统设置',
+    items: [
+      {
+        label: '模型信息',
+        caption: '指标与实验结论',
+        path: '/model-info',
+        icon: Cpu,
+      },
+      {
+        label: '用户管理',
+        caption: '角色与账号启停',
+        path: '/users',
+        icon: User,
+        roles: ['ADMIN'],
+      },
+      {
+        label: '科室管理',
+        caption: '全院科室目录',
+        path: '/departments',
+        icon: OfficeBuilding,
+        roles: ['ADMIN'],
+      },
+      {
+        label: '新手教程',
+        caption: '查看当前页面的操作引导',
+        icon: Reading,
+        action: 'tour',
+      },
+    ],
   },
 ]
 
-const pageTitle = computed(() => route.meta.title || '辅助筛查工作台')
+const navGroups = computed(() =>
+  allNavGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) => !item.roles || item.roles.includes(userStore.role),
+      ),
+    }))
+    .filter((group) => group.items.length > 0),
+)
+
+const navItems = computed(() =>
+  navGroups.value.flatMap((group) => group.items).filter((item) => item.path && !item.disabled),
+)
+
 const userInitial = computed(() => userStore.displayName.slice(0, 1).toUpperCase())
+
+// 面包屑由路由 meta 生成，所有挂在 AppLayout 下的子页面自动复用。
+const breadcrumbItems = computed(() => {
+  const items = [{ title: '首页', path: '/home' }]
+
+  route.matched.forEach((record) => {
+    const group = record.meta?.group
+    const title = record.meta?.title
+
+    if (group && !items.some((item) => item.title === group)) {
+      items.push({ title: group })
+    }
+    if (
+      title &&
+      title !== '首页' &&
+      !items.some((item) => item.title === title)
+    ) {
+      items.push({ title })
+    }
+  })
+
+  return items.map((item, index) => ({
+    ...item,
+    path: index === items.length - 1 ? null : item.path,
+  }))
+})
 
 function logout() {
   userStore.clearSession()
   ElMessage.success('已安全退出')
   router.replace({ name: 'login' })
 }
+
+function onUserCommand(command) {
+  if (command === 'theme') {
+    toggleTheme()
+    return
+  }
+  if (command === 'logout') {
+    logout()
+  }
+}
 </script>
 
 <template>
   <div class="app-layout" :class="{ 'is-sidebar-collapsed': sidebarCollapsed }">
     <aside class="layout-sidebar glass-panel">
-      <RouterLink class="brand" to="/workspace" aria-label="返回辅助筛查工作台">
+      <RouterLink class="brand" to="/home" aria-label="返回工作台首页">
         <span class="brand__mark">
           <span class="brand__pulse"></span>
         </span>
         <span class="brand__text">
           <strong>PNEUMO·AI</strong>
-          <small>智能辅助筛查系统</small>
+          <small>智慧医院管理系统</small>
         </span>
       </RouterLink>
 
-      <div class="sidebar-section-label">WORKSPACE</div>
+      <template v-for="group in navGroups" :key="group.label">
+        <div class="sidebar-section-label">{{ group.label }}</div>
+        <nav class="sidebar-nav" aria-label="主导航">
+          <template v-for="item in group.items" :key="item.label">
+            <RouterLink
+              v-if="item.path && !item.disabled"
+              :to="item.path"
+              class="nav-item"
+              active-class="is-active"
+              @click="collapseSidebar"
+            >
+              <span class="nav-item__icon">
+                <el-icon><component :is="item.icon" /></el-icon>
+              </span>
+              <span class="nav-item__copy">
+                <strong>{{ item.label }}</strong>
+                <small>{{ item.caption }}</small>
+              </span>
+            </RouterLink>
 
-      <nav class="sidebar-nav" aria-label="主导航">
-        <RouterLink
-          v-for="item in navItems"
-          :key="item.path"
-          :to="item.path"
-          class="nav-item"
-          active-class="is-active"
-          @click="collapseSidebar"
-        >
-          <span class="nav-item__icon">
-            <el-icon><component :is="item.icon" /></el-icon>
-          </span>
-          <span class="nav-item__copy">
-            <strong>{{ item.label }}</strong>
-            <small>{{ item.caption }}</small>
-          </span>
-        </RouterLink>
-      </nav>
+            <button
+              v-else-if="item.action === 'tour'"
+              class="nav-item nav-action"
+              type="button"
+              @click="requestPageTour"
+            >
+              <span class="nav-item__icon">
+                <el-icon><component :is="item.icon" /></el-icon>
+              </span>
+              <span class="nav-item__copy">
+                <strong>{{ item.label }}</strong>
+                <small>{{ item.caption }}</small>
+              </span>
+            </button>
 
-      <button
-        class="sidebar-tutorial"
-        type="button"
-        title="查看当前页面的新手教程"
-        @click="requestPageTour"
-      >
-        <span class="nav-item__icon">
-          <el-icon><Reading /></el-icon>
-        </span>
-        <span class="nav-item__copy">
-          <strong>新手教程</strong>
-          <small>查看当前页面的操作引导</small>
-        </span>
-      </button>
+            <div v-else class="nav-item is-disabled" :title="item.caption">
+              <span class="nav-item__icon">
+                <el-icon><component :is="item.icon" /></el-icon>
+              </span>
+              <span class="nav-item__copy">
+                <strong>{{ item.label }}</strong>
+                <small>{{ item.caption }}</small>
+              </span>
+            </div>
+          </template>
+        </nav>
+      </template>
 
       <div class="sidebar-spacer"></div>
 
@@ -200,15 +363,6 @@ function logout() {
             <small :title="userStore.doctorAffiliation">{{ userStore.doctorTitle }}</small>
           </div>
         </button>
-        <button
-          class="icon-button"
-          type="button"
-          title="退出登录"
-          aria-label="退出登录"
-          @click="logout"
-        >
-          <el-icon><SwitchButton /></el-icon>
-        </button>
       </div>
     </aside>
 
@@ -225,42 +379,44 @@ function logout() {
           >
             <el-icon><Expand /></el-icon>
           </button>
-          <div>
-            <p class="topbar-eyebrow">MEDICAL AI CONSOLE</p>
-            <h1 class="topbar-title">{{ pageTitle }}</h1>
+          <div class="topbar-heading">
+            <el-breadcrumb class="layout-breadcrumb" separator="/">
+              <el-breadcrumb-item
+                v-for="(item, index) in breadcrumbItems"
+                :key="`${item.title}-${index}`"
+              >
+                <RouterLink v-if="item.path" :to="item.path">
+                  {{ item.title }}
+                </RouterLink>
+                <span v-else>{{ item.title }}</span>
+              </el-breadcrumb-item>
+            </el-breadcrumb>
           </div>
         </div>
 
         <div class="topbar-actions">
-          <button
-            class="theme-toggle"
-            type="button"
-            :title="isDark ? '切换到亮色模式' : '切换到暗色模式'"
-            :aria-label="isDark ? '切换到亮色模式' : '切换到暗色模式'"
-            @click="toggleTheme"
-          >
-            <el-icon>
-              <Sunny v-if="isDark" />
-              <Moon v-else />
-            </el-icon>
-          </button>
-
-          <span class="model-chip">
-            <span class="status-dot"></span>
-            ResNet50 · 0.5101
+          <span v-if="systemStore.isDemoDataMode" class="data-mode-chip">
+            <span class="data-mode-chip__dot"></span>
+            示例数据模式
           </span>
-          <button
-            class="topbar-user"
-            type="button"
-            :title="userStore.doctorAffiliation || '填写个人信息'"
-            @click="openProfile"
-          >
-            <span class="user-avatar user-avatar--small">{{ userInitial }}</span>
-            <span class="topbar-user__copy">
-              <strong>{{ userStore.displayName }}</strong>
-              <small>{{ userStore.doctorTitle }}</small>
-            </span>
-          </button>
+          <el-dropdown trigger="click" placement="bottom-end" @command="onUserCommand">
+            <button class="topbar-user" type="button" aria-label="打开用户菜单">
+              <span class="user-avatar user-avatar--small">{{ userInitial }}</span>
+              <span class="topbar-user__name">{{ userStore.displayName }}</span>
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu class="user-dropdown-menu">
+                <el-dropdown-item command="theme">
+                  <el-icon><Sunny v-if="isDark" /><Moon v-else /></el-icon>
+                  {{ isDark ? '切换亮色模式' : '切换深色模式' }}
+                </el-dropdown-item>
+                <el-dropdown-item command="logout" divided>
+                  <el-icon><SwitchButton /></el-icon>
+                  退出登录
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
       </header>
 
@@ -290,7 +446,7 @@ function logout() {
       <footer class="layout-footer">
         <AppDisclaimer compact />
         <p class="footer-meta">
-          © 2026 PNEUMO·AI · 课程演示系统 · 模型结果仅供辅助筛查参考
+          © 2026 PNEUMO·AI · 智慧医院管理系统 · 模型结果仅供辅助筛查参考
         </p>
       </footer>
     </section>
@@ -566,34 +722,26 @@ function logout() {
   flex: 1;
 }
 
-.sidebar-tutorial {
-  display: flex;
-  gap: 12px;
-  align-items: center;
+.nav-action {
   width: 100%;
-  padding: 10px;
-  margin-top: 10px;
-  color: var(--color-text-soft);
   text-align: left;
   cursor: pointer;
-  background: color-mix(in srgb, var(--brand) 6%, transparent);
-  border: 1px dashed color-mix(in srgb, var(--brand) 28%, transparent);
-  border-radius: 13px;
-  transition:
-    color var(--transition-fast),
-    background var(--transition-fast),
-    border-color var(--transition-fast);
 }
 
-.sidebar-tutorial:hover {
-  color: var(--color-text);
-  background: color-mix(in srgb, var(--brand) 12%, transparent);
-  border-color: color-mix(in srgb, var(--brand) 45%, transparent);
-}
-
-.sidebar-tutorial .nav-item__icon {
+.nav-action .nav-item__icon {
   color: var(--brand);
   background: color-mix(in srgb, var(--brand) 12%, transparent);
+}
+
+.nav-item.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.nav-item.is-disabled:hover {
+  color: var(--color-text-soft);
+  background: transparent;
+  transform: none;
 }
 
 .sidebar-status {
@@ -708,30 +856,6 @@ function logout() {
   font-size: 10px;
 }
 
-.icon-button {
-  display: grid;
-  flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  place-items: center;
-  transition:
-    color var(--transition-fast),
-    background var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-.icon-button:hover {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
-  border-color: color-mix(in srgb, var(--danger) 22%, transparent);
-}
-
 .layout-main {
   display: flex;
   flex-direction: column;
@@ -798,72 +922,101 @@ function logout() {
   -webkit-backdrop-filter: blur(14px);
 }
 
-.topbar-eyebrow {
-  margin: 0 0 4px;
-  color: var(--color-primary-strong);
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.16em;
+.topbar-heading {
+  min-width: 0;
 }
 
-.topbar-title {
-  margin: 0;
-  color: var(--color-text);
-  font-size: 22px;
+.layout-breadcrumb {
+  margin-bottom: 8px;
+}
+
+.layout-breadcrumb :deep(.el-breadcrumb__inner),
+.layout-breadcrumb :deep(.el-breadcrumb__inner a),
+.layout-breadcrumb :deep(.el-breadcrumb__separator) {
+  color: var(--text-tertiary);
+  font-weight: 400;
+}
+
+.layout-breadcrumb :deep(.el-breadcrumb__inner a:hover) {
+  color: var(--brand);
+}
+
+.layout-breadcrumb :deep(.el-breadcrumb__item:last-child .el-breadcrumb__inner) {
+  color: var(--brand);
   font-weight: 700;
-  line-height: 1.25;
 }
 
 .topbar-actions {
   display: flex;
-  gap: 16px;
+  gap: 12px;
   align-items: center;
 }
 
-.model-chip {
+.data-mode-chip {
   display: inline-flex;
-  gap: 8px;
+  gap: 7px;
   align-items: center;
-  padding: 7px 11px;
-  color: var(--color-text-soft);
-  font-family: var(--font-mono);
+  padding: 5px 10px;
+  color: var(--warning-text, var(--brand));
   font-size: 11px;
-  font-weight: 550;
-  background: color-mix(in srgb, var(--brand) 7%, transparent);
-  border: 1px solid color-mix(in srgb, var(--brand) 18%, transparent);
+  font-weight: 650;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--warning, var(--brand)) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warning, var(--brand)) 28%, transparent);
   border-radius: var(--radius-pill);
+}
+
+.data-mode-chip__dot {
+  width: 6px;
+  height: 6px;
+  background: var(--warning, var(--brand));
+  border-radius: 50%;
 }
 
 .topbar-user {
   display: flex;
-  gap: 9px;
+  gap: 8px;
   align-items: center;
-  padding: 0;
+  padding: 5px 8px 5px 5px;
   color: var(--color-text);
   font-size: 13px;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
   background: transparent;
-  border: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
-.topbar-user__copy {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.35;
+.topbar-user:hover {
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
+  border-color: var(--border-color);
 }
 
-.topbar-user__copy strong {
+.topbar-user__name {
+  max-width: 120px;
+  overflow: hidden;
   color: var(--color-text);
   font-size: 13px;
   font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.topbar-user__copy small {
-  color: var(--color-text-soft);
-  font-size: 10px;
-  font-weight: 500;
+.user-dropdown-menu {
+  min-width: 168px;
+}
+
+.user-dropdown-menu :deep(.el-dropdown-menu__item) {
+  gap: 8px;
+  font-size: 13px;
+}
+
+.user-dropdown-menu :deep(.el-dropdown-menu__item .el-icon) {
+  font-size: 15px;
 }
 
 .mobile-nav {
@@ -990,11 +1143,7 @@ function logout() {
   }
 
   .topbar-actions {
-    gap: 10px;
-  }
-
-  .model-chip {
-    display: none;
+    gap: 8px;
   }
 }
 
@@ -1017,12 +1166,7 @@ function logout() {
     padding: 10px 14px;
   }
 
-  .topbar-title {
-    font-size: 17px;
-  }
-
-  .topbar-user > span:last-child,
-  .topbar-eyebrow {
+  .data-mode-chip {
     display: none;
   }
 
@@ -1063,36 +1207,11 @@ function logout() {
 
 @media (max-width: 560px) {
   .layout-topbar {
-    align-items: flex-start;
+    align-items: center;
   }
 
-  .topbar-user {
+  .topbar-user__name {
     display: none;
   }
 }
-
-.theme-toggle {
-  display: grid;
-  flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  color: var(--color-primary-strong);
-  cursor: pointer;
-  background: var(--surface-subtle);
-  border: 1px solid var(--glass-border);
-  border-radius: 10px;
-  place-items: center;
-  transition:
-    color var(--transition-fast),
-    background var(--transition-fast),
-    border-color var(--transition-fast),
-    transform var(--transition-fast);
-}
-
-.theme-toggle:hover {
-  color: var(--brand);
-  background: color-mix(in srgb, var(--brand) 12%, transparent);
-  border-color: var(--glass-border-hover);
-  transform: translateY(-1px);
-}</style>
+</style>

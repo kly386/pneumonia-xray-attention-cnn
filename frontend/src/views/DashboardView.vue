@@ -619,11 +619,16 @@ function renderPerfChart() {
 
 function updatePerfChart() {
   perfChart?.setOption({
-    xAxis: { data: perfHistory.labels },
+    xAxis: {
+      type: 'category',
+      data: perfHistory.labels,
+    },
     series: PERF_METRIC_KEYS.map((key) => ({
+      name: perfMetrics[key].label,
+      type: 'line',
       data: perfHistory[key],
     })),
-  }, true)
+  })
 }
 
 function randomWalk(metric) {

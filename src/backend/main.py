@@ -43,6 +43,7 @@ if str(_PROJECT_ROOT) not in sys.path:
 
 from src.backend.auth import ensure_demo_user, get_current_user
 from src.backend.auth import router as auth_router
+from src.backend.config import get_system_config
 from src.backend.database import HistoryRecord, User, get_db, init_db
 from src.backend.model_loader import (
     PNEUMONIA_THRESHOLD,
@@ -50,6 +51,12 @@ from src.backend.model_loader import (
     load_model,
     predict_image,
 )
+from src.backend.routes import bills as bills_routes
+from src.backend.routes import departments as departments_routes
+from src.backend.routes import drugs as drugs_routes
+from src.backend.routes import patients as patients_routes
+from src.backend.routes import registrations as registrations_routes
+from src.backend.routes import users as users_routes
 from src.backend.schemas import (
     AgeBucket,
     ClinicalInfo,
@@ -109,9 +116,9 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="肺炎 X 光片智能辅助诊断系统 API",
-    description="基于 ResNet50 + ONNX Runtime 的 NORMAL / PNEUMONIA 二分类辅助筛查接口",
-    version="1.0.0",
+    title="智慧医院管理系统（含 AI 肺炎影像辅助诊断）API",
+    description="覆盖患者、挂号、收费、药房、用户科室与 AI 影像筛查的智慧医院示例接口",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
@@ -135,13 +142,21 @@ app.add_middleware(
 # 注册、登录、JWT 依赖统一放在 auth.py 中。
 app.include_router(auth_router)
 
+# 医院业务模块（D0 契约）。
+app.include_router(departments_routes.router)
+app.include_router(users_routes.router)
+app.include_router(patients_routes.router)
+app.include_router(registrations_routes.router)
+app.include_router(bills_routes.router)
+app.include_router(drugs_routes.router)
+
 
 @app.get("/", include_in_schema=False)
 def root() -> dict:
     """浏览器访问后端根地址时返回服务状态和接口入口。"""
 
     return {
-        "name": "肺炎 X 光片智能辅助诊断系统 API",
+        "name": "智慧医院管理系统（含 AI 肺炎影像辅助诊断）API",
         "status": "ok",
         "docs": "/docs",
         "health": "/api/health",
@@ -151,13 +166,21 @@ def root() -> dict:
 
 @app.get("/api/health", tags=["系统"])
 def health_check() -> dict:
-    """返回后端、模型版本和判定阈值的健康状态。"""
+    """返回后端、模型版本、判定阈值与当前数据模式。"""
 
     return {
         "status": "ok",
         "model_version": MODEL_VERSION,
         "threshold": PNEUMONIA_THRESHOLD,
+        **get_system_config(),
     }
+
+
+@app.get("/api/system/config", tags=["系统"])
+def system_config() -> dict:
+    """前端据此显示“示例数据模式”角标；正式模式返回 demo_mode=false。"""
+
+    return get_system_config()
 
 
 @app.get("/favicon.ico", include_in_schema=False)
@@ -814,6 +837,8 @@ def _to_history_item(record: HistoryRecord) -> HistoryItem:
         heatmap_url=record.heatmap_url or "",
         doctor_label=record.doctor_label,
         use_ai_judgement=record.use_ai_judgement,
+        patient_id=record.patient_id,
+        study_id=record.study_id,
         created_at=_to_china_datetime(record.created_at),
     )
 
@@ -823,6 +848,7 @@ def get_history(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=50),
     prediction: Optional[str] = Query(default=None),
+    patient_id: Optional[int] = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> HistoryResponse:
@@ -841,6 +867,9 @@ def get_history(
                 "prediction 仅支持 NORMAL 或 PNEUMONIA",
             )
         query = query.filter(HistoryRecord.prediction == prediction_filter)
+
+    if patient_id is not None:
+        query = query.filter(HistoryRecord.patient_id == patient_id)
 
     total = query.count()
     records = (

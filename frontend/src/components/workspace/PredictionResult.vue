@@ -1011,7 +1011,7 @@ onBeforeUnmount(() => {
       @closed="feedbackLabel = ''"
     >
       <p class="feedback-dialog__tip">
-        请选择该受检者的真实诊断结果，反馈仅用于课程项目演示与模型改进。
+        请选择该受检者的真实诊断结果，反馈仅用于课程项目学习与模型改进。
       </p>
       <p v-if="feedbackTarget" class="feedback-dialog__target">
         受检者影像：{{ feedbackTarget.filename || '当前受检者' }}

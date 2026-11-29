@@ -8,7 +8,7 @@
 - **来源**：Kermany et al., *Cell*, 2018
 - **地址**：https://www.kaggle.com/datasets/paultimothymooney/chest-xray-pneumonia
 - **任务**：二分类（NORMAL / PNEUMONIA）
-- **合规性**：公开、已去标识化，仅用于课程教学科研。详见 `docs/数据合规说明.md`
+- **合规性**：公开、已去标识化，仅用于课程学习科研。详见 `docs/数据合规说明.md`
 
 ## 2. 清洗结果
 
