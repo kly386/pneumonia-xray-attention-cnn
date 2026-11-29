@@ -141,13 +141,6 @@ const allNavGroups = [
         roles: ['ADMIN', 'DOCTOR'],
       },
       {
-        label: '处方管理',
-        caption: '请在病历中开具处方',
-        icon: Reading,
-        roles: ['ADMIN', 'DOCTOR'],
-        disabled: true,
-      },
-      {
         label: '收费管理',
         caption: '账单与缴费流水',
         path: '/bills',
@@ -326,16 +319,6 @@ function onUserCommand(command) {
                 <small>{{ item.caption }}</small>
               </span>
             </button>
-
-            <div v-else class="nav-item is-disabled" :title="item.caption">
-              <span class="nav-item__icon">
-                <el-icon><component :is="item.icon" /></el-icon>
-              </span>
-              <span class="nav-item__copy">
-                <strong>{{ item.label }}</strong>
-                <small>{{ item.caption }}</small>
-              </span>
-            </div>
           </template>
         </nav>
       </template>
@@ -546,19 +529,22 @@ function onUserCommand(command) {
 .app-layout {
   display: grid;
   grid-template-columns: 252px minmax(0, 1fr);
-  min-height: 100vh;
+  height: 100vh;
+  min-height: 0;
   padding: 18px;
   gap: 0;
+  overflow: hidden;
 }
 
 .layout-sidebar {
-  position: sticky;
-  top: 18px;
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 36px);
+  height: 100%;
+  min-height: 0;
   padding: 22px 16px 16px;
-  overflow: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .brand {
@@ -733,17 +719,6 @@ function onUserCommand(command) {
   background: color-mix(in srgb, var(--brand) 12%, transparent);
 }
 
-.nav-item.is-disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.nav-item.is-disabled:hover {
-  color: var(--color-text-soft);
-  background: transparent;
-  transform: none;
-}
-
 .sidebar-status {
   display: flex;
   gap: 10px;
@@ -859,8 +834,11 @@ function onUserCommand(command) {
 .layout-main {
   display: flex;
   flex-direction: column;
+  height: 100%;
   min-width: 0;
+  min-height: 0;
   padding-left: 22px;
+  overflow: hidden;
 }
 
 .app-layout.is-sidebar-collapsed {
@@ -1025,7 +1003,11 @@ function onUserCommand(command) {
 .layout-content {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   padding: 22px 2px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .layout-footer {
@@ -1150,7 +1132,10 @@ function onUserCommand(command) {
 @media (max-width: 900px) {
   .app-layout {
     display: block;
+    height: auto;
+    min-height: 100vh;
     padding: 12px;
+    overflow: visible;
   }
 
   .layout-sidebar {
@@ -1158,7 +1143,10 @@ function onUserCommand(command) {
   }
 
   .layout-main {
+    height: auto;
+    min-height: 0;
     padding-left: 0;
+    overflow: visible;
   }
 
   .layout-topbar {
@@ -1198,6 +1186,7 @@ function onUserCommand(command) {
 
   .layout-content {
     padding-top: 14px;
+    overflow: visible;
   }
 
   .footer-meta {

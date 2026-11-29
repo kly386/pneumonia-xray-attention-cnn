@@ -1,5 +1,5 @@
 ﻿<script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Avatar,
@@ -39,7 +39,10 @@ const captcha = reactive({
 })
 
 const agreementVisible = ref(false)
+const agreementRead = ref(false)
 const agreementChecked = ref(false)
+const agreementCountdown = ref(5)
+let agreementTimer = null
 
 // 常用角色示例账号，点击即填充登录表单。
 const demoAccounts = [
@@ -248,6 +251,39 @@ async function loadCaptcha() {
 
 function openAgreement() {
   agreementVisible.value = true
+  startAgreementCountdown()
+}
+
+function startAgreementCountdown() {
+  if (agreementRead.value) return
+
+  clearInterval(agreementTimer)
+  agreementCountdown.value = 5
+  agreementChecked.value = false
+
+  agreementTimer = setInterval(() => {
+    agreementCountdown.value -= 1
+    if (agreementCountdown.value <= 0) {
+      clearInterval(agreementTimer)
+      agreementTimer = null
+      agreementCountdown.value = 0
+      agreementRead.value = true
+    }
+  }, 1000)
+}
+
+function onAgreementChecked(value) {
+  if (value && !agreementRead.value) {
+    agreementChecked.value = false
+    ElMessage.warning('请先完整阅读职责声明并停留 5 秒后再勾选')
+  }
+}
+
+function onAgreementClosed() {
+  if (agreementRead.value) return
+  clearInterval(agreementTimer)
+  agreementTimer = null
+  agreementCountdown.value = 5
 }
 
 async function checkBackendStatus() {
@@ -310,6 +346,10 @@ onMounted(() => {
   checkBackendStatus()
   loadCaptcha()
   systemStore.loadSystemConfig()
+})
+
+onUnmounted(() => {
+  clearInterval(agreementTimer)
 })
 </script>
 
@@ -444,10 +484,11 @@ onMounted(() => {
                 :key="account.username"
                 type="button"
                 class="demo-account-chip"
+                :title="`点击填充：${account.username} / 123456`"
                 @click="fillAccount(account.username)"
               >
                 <span>{{ account.label }}</span>
-                <code>{{ account.username }} / 123456</code>
+                <code>{{ account.username }}</code>
               </button>
             </div>
           </div>
@@ -478,12 +519,19 @@ onMounted(() => {
           </el-form-item>
 
           <div class="agreement-row">
-            <el-checkbox v-model="agreementChecked">
+            <el-checkbox
+              v-model="agreementChecked"
+              :disabled="!agreementRead"
+              @change="onAgreementChecked"
+            >
               我已阅读并同意
             </el-checkbox>
             <button type="button" class="agreement-link" @click="openAgreement">
               《系统使用与职责声明》
             </button>
+            <span v-if="!agreementRead" class="agreement-countdown">
+              {{ agreementVisible ? `请阅读 ${agreementCountdown}s` : '点击声明并停留 5 秒' }}
+            </span>
           </div>
 
           <el-button
@@ -608,12 +656,19 @@ onMounted(() => {
           </div>
 
           <div class="agreement-row">
-            <el-checkbox v-model="agreementChecked">
+            <el-checkbox
+              v-model="agreementChecked"
+              :disabled="!agreementRead"
+              @change="onAgreementChecked"
+            >
               我已阅读并同意
             </el-checkbox>
             <button type="button" class="agreement-link" @click="openAgreement">
               《系统使用与职责声明》
             </button>
+            <span v-if="!agreementRead" class="agreement-countdown">
+              {{ agreementVisible ? `请阅读 ${agreementCountdown}s` : '点击声明并停留 5 秒' }}
+            </span>
           </div>
 
           <el-button
@@ -631,7 +686,7 @@ onMounted(() => {
     </div>
 
     <div class="login-disclaimer">
-      <AppDisclaimer />
+      <AppDisclaimer compact />
     </div>
 
     <el-dialog
@@ -640,10 +695,11 @@ onMounted(() => {
       width="min(620px, 92vw)"
       :close-on-click-modal="false"
       append-to-body
+      @closed="onAgreementClosed"
     >
       <div class="agreement-content">
         <p class="agreement-intro">
-          在使用本系统前，请阅读以下职责声明，并在表单中勾选确认。
+          在使用本系统前，请完整阅读以下职责声明。停留阅读满 5 秒后方可勾选同意。
         </p>
         <ol>
           <li>
@@ -670,12 +726,21 @@ onMounted(() => {
             系统开发者与课程组不承担临床责任。
           </li>
         </ol>
+        <p class="agreement-countdown-hint">
+          <template v-if="!agreementRead">
+            请在文档上停留阅读，剩余 <strong>{{ agreementCountdown }}</strong> 秒后可勾选同意。
+          </template>
+          <template v-else>
+            已阅读满 5 秒，可以勾选同意并继续。
+          </template>
+        </p>
       </div>
 
       <template #footer>
         <el-button @click="agreementVisible = false">关闭</el-button>
         <el-button
           type="primary"
+          :disabled="!agreementRead"
           @click="agreementChecked = true; agreementVisible = false"
         >
           我已阅读，同意
@@ -690,14 +755,14 @@ onMounted(() => {
   flex-direction: column;
   justify-content: center;
   min-height: 100vh;
-  padding: 30px;
+  padding: 16px 24px;
 }
 
 .login-shell {
   display: grid;
   grid-template-columns: minmax(0, 1.12fr) minmax(380px, 0.88fr);
   width: min(1180px, 100%);
-  min-height: 650px;
+  min-height: 0;
   margin: 0 auto;
   overflow: hidden;
   border-radius: var(--radius-xl);
@@ -910,12 +975,12 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: clamp(34px, 4vw, 56px);
+  padding: clamp(22px, 2.6vw, 34px);
   background: rgba(15, 23, 42, 0.6);
 }
 
 .login-panel__header {
-  margin-bottom: 30px;
+  margin-bottom: 16px;
 }
 
 .data-mode-chip {
@@ -953,24 +1018,24 @@ onMounted(() => {
 }
 
 .login-panel__header h2 {
-  margin: 18px 0 0;
+  margin: 10px 0 0;
   color: var(--color-text);
-  font-size: 31px;
+  font-size: 26px;
   font-weight: 650;
   letter-spacing: -0.025em;
 }
 
 .login-panel__header p {
-  margin: 9px 0 0;
+  margin: 5px 0 0;
   color: var(--color-text-muted);
   font-size: 12px;
-  line-height: 1.75;
+  line-height: 1.5;
 }
 
 .auth-switch {
   display: flex;
   gap: 20px;
-  margin-bottom: 24px;
+  margin-bottom: 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -1011,7 +1076,7 @@ onMounted(() => {
 }
 
 .register-form :deep(.el-form-item) {
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .register-stack {
@@ -1020,13 +1085,13 @@ onMounted(() => {
 }
 
 .register-stack :deep(.el-form-item) {
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .register-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0 14px;
+  gap: 0 12px;
 }
 
 .register-grid__full {
@@ -1034,11 +1099,11 @@ onMounted(() => {
 }
 
 .login-form :deep(.el-form-item) {
-  margin-bottom: 22px;
+  margin-bottom: 12px;
 }
 
 .login-form :deep(.el-form-item__label) {
-  padding-bottom: 7px;
+  padding-bottom: 4px;
   color: var(--color-text-soft);
   font-size: 11px;
   font-weight: 600;
@@ -1076,13 +1141,13 @@ onMounted(() => {
 }
 
 .captcha-row :deep(.el-input__wrapper) {
-  min-height: 48px;
+  min-height: 44px;
 }
 
 .captcha-image {
   display: grid;
-  flex: 0 0 152px;
-  height: 48px;
+  flex: 0 0 140px;
+  height: 44px;
   padding: 0;
   overflow: hidden;
   cursor: pointer;
@@ -1106,7 +1171,7 @@ onMounted(() => {
 
 .captcha-hint {
   display: block;
-  margin-top: 6px;
+  margin-top: 3px;
   color: var(--color-text-faint);
   font-size: 10px;
 }
@@ -1114,9 +1179,9 @@ onMounted(() => {
 .agreement-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 3px 6px;
   align-items: center;
-  margin: 2px 0 14px;
+  margin: 0 0 8px;
   font-size: 11px;
 }
 
@@ -1138,9 +1203,15 @@ onMounted(() => {
   text-decoration: underline;
 }
 
+.agreement-countdown {
+  width: 100%;
+  color: var(--color-warning);
+  font-size: 10px;
+}
+
 .demo-alert {
-  padding: 12px 14px;
-  margin-bottom: 20px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
   background: color-mix(in srgb, var(--color-primary) 7%, transparent);
   border: 1px solid color-mix(in srgb, var(--color-primary) 22%, transparent);
   border-radius: 10px;
@@ -1151,7 +1222,7 @@ onMounted(() => {
   flex-wrap: wrap;
   gap: 4px 8px;
   align-items: baseline;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 
 .demo-alert__head strong {
@@ -1165,40 +1236,48 @@ onMounted(() => {
 }
 
 .demo-account-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .demo-account-chip {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 8px 10px;
-  text-align: left;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 4px 10px;
   cursor: pointer;
-  background: rgba(2, 6, 23, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+  border-radius: var(--radius-pill);
   transition:
+    background var(--transition-fast),
     border-color var(--transition-fast),
-    background var(--transition-fast);
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .demo-account-chip:hover {
-  background: color-mix(in srgb, var(--color-primary) 10%, rgba(2, 6, 23, 0.28));
-  border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 24%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 55%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-primary) 18%, transparent);
+  transform: translateY(-1px);
+}
+
+.demo-account-chip:active {
+  transform: scale(0.96);
 }
 
 .demo-account-chip span {
-  color: var(--color-text-soft);
-  font-size: 10px;
+  color: var(--color-primary-strong);
+  font-size: 11px;
+  font-weight: 650;
 }
 
 .demo-account-chip code {
-  color: var(--color-text);
+  color: var(--color-text-soft);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10px;
   white-space: nowrap;
 }
 
@@ -1223,13 +1302,24 @@ onMounted(() => {
 }
 
 .agreement-content li {
-  margin-bottom: 8px;
+  margin-bottom: 6px;
+}
+
+.agreement-countdown-hint {
+  margin: 12px 0 0;
+  padding: 9px 12px;
+  color: var(--color-warning);
+  font-size: 12px;
+  text-align: center;
+  background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--color-warning) 35%, transparent);
+  border-radius: 10px;
 }
 
 .login-button {
   width: 100%;
-  height: 47px;
-  margin-top: 5px;
+  height: 44px;
+  margin-top: 2px;
   letter-spacing: 0.03em;
   background: linear-gradient(105deg, #06b6d4, #3b82f6);
   border: 0;
@@ -1243,8 +1333,9 @@ onMounted(() => {
 
 .login-disclaimer {
   width: min(1180px, 100%);
-  margin: 16px auto 0;
+  margin: 10px auto 0;
 }
+
 @media (max-width: 960px) {
   .login-page {
     padding: 18px;
@@ -1279,7 +1370,7 @@ onMounted(() => {
   }
 
   .login-panel {
-    padding: 34px;
+    padding: 26px;
   }
 
   .login-disclaimer {
@@ -1311,10 +1402,6 @@ onMounted(() => {
 
   .login-panel__header h2 {
     font-size: 27px;
-  }
-
-  .demo-account-grid {
-    grid-template-columns: 1fr;
   }
 
   .register-grid {
