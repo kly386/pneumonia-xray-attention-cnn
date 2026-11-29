@@ -41,6 +41,17 @@ logger = logging.getLogger(__name__)
 DEMO_USERNAME = os.getenv("DEMO_USERNAME", "doctor")
 DEMO_PASSWORD = os.getenv("DEMO_PASSWORD", "123456")
 
+# D0 契约：5 种角色共 6 个演示账号（doctor 与 admin 均为 ADMIN，便于单人演示全部模块）。
+DEMO_ACCOUNTS = (
+    ("doctor", "ADMIN"),
+    ("physician", "DOCTOR"),
+    ("technician", "TECHNICIAN"),
+    ("pharmacist", "PHARMACIST"),
+    ("cashier", "CASHIER"),
+    ("admin", "ADMIN"),
+)
+VALID_ROLES = {role for _, role in DEMO_ACCOUNTS} | {"DOCTOR", "ADMIN", "TECHNICIAN", "PHARMACIST", "CASHIER"}
+
 # 医生个人资料由用户自行填写，系统不预置任何真实医师信息。
 PROFILE_FIELDS = (
     "full_name",
@@ -184,6 +195,8 @@ def _to_user_response(user: User) -> UserResponse:
         hospital=user.hospital,
         license_no=user.license_no,
         phone=user.phone,
+        role=user.role,
+        department_id=user.department_id,
         created_at=user.created_at,
     )
 
@@ -198,35 +211,44 @@ def _clean_profile_value(value: Optional[str]) -> Optional[str]:
 
 
 def ensure_demo_user() -> None:
-    """首次启动时创建空资料的演示账号 doctor / 123456。
+    """首次启动时幂等创建 D0 契约的 6 个演示账号，并清理旧版预置资料。
 
     医生资料由用户自行填写，演示账号不预置任何真实医师信息。
+    已存在的账号不覆盖密码，只补齐角色；可重复执行。
     """
 
     with SessionLocal() as db:
-        existing_user = (
-            db.query(User)
-            .filter(User.username == DEMO_USERNAME)
-            .first()
-        )
-        if existing_user is not None:
-            changed = False
-            for field in PROFILE_FIELDS:
-                if getattr(existing_user, field) == LEGACY_DEMO_PROFILE.get(field):
-                    setattr(existing_user, field, None)
+        changed = False
+        for username, role in DEMO_ACCOUNTS:
+            existing_user = (
+                db.query(User)
+                .filter(User.username == username)
+                .first()
+            )
+            if existing_user is not None:
+                # 清理旧版预置的虚假医师资料
+                for field in PROFILE_FIELDS:
+                    if getattr(existing_user, field) == LEGACY_DEMO_PROFILE.get(field):
+                        setattr(existing_user, field, None)
+                        changed = True
+                # 补齐角色（老库迁移后 role 可能为空字符串）
+                if not getattr(existing_user, "role", None):
+                    existing_user.role = role
                     changed = True
-            if changed:
-                db.commit()
-                logger.info("已清理演示账号预置资料：%s", DEMO_USERNAME)
-            return
+                continue
 
-        demo_user = User(
-            username=DEMO_USERNAME,
-            hashed_password=hash_password(DEMO_PASSWORD),
-        )
-        db.add(demo_user)
-        db.commit()
-        logger.info("已初始化演示账号：%s", DEMO_USERNAME)
+            db.add(
+                User(
+                    username=username,
+                    hashed_password=hash_password(DEMO_PASSWORD),
+                    role=role,
+                )
+            )
+            logger.info("已初始化演示账号：%s (%s)", username, role)
+            changed = True
+
+        if changed:
+            db.commit()
 
 
 @router.post(
@@ -305,6 +327,12 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> Token:
     if user is None or not verify_password(payload.password, user.hashed_password):
         raise _unauthorized("UNAUTHORIZED", "用户名或密码错误")
 
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "ACCOUNT_DISABLED", "message": "账号已被禁用"},
+        )
+
     access_token, expires_in = create_access_token(subject=str(user.id))
     return Token(
         access_token=access_token,
@@ -343,7 +371,35 @@ def get_current_user(
     if user is None:
         raise _unauthorized("INVALID_TOKEN", "用户不存在或已失效")
 
+    # D0 契约：禁用账号后现有 token 立即失效。
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "ACCOUNT_DISABLED", "message": "账号已被禁用"},
+        )
+
     return user
+
+
+def require_roles(*roles: str):
+    """角色守卫依赖工厂。
+
+    ADMIN 自动放行全部接口；其余角色必须命中 allowed 列表。
+    用法：Depends(require_roles("ADMIN", "DOCTOR"))
+    内部已依赖 get_current_user，因此不需要再重复挂载登录依赖。
+    """
+
+    def dependency(current_user: User = Depends(get_current_user)) -> User:
+        if current_user.role == "ADMIN":
+            return current_user
+        if current_user.role not in roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={"code": "FORBIDDEN", "message": "无权访问该资源"},
+            )
+        return current_user
+
+    return dependency
 
 
 @router.get("/me", response_model=UserResponse)

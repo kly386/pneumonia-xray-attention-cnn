@@ -62,6 +62,8 @@ class UserResponse(BaseModel):
     hospital: Optional[str] = None
     license_no: Optional[str] = None
     phone: Optional[str] = None
+    role: str = "DOCTOR"
+    department_id: Optional[int] = None
     created_at: datetime
 
 
