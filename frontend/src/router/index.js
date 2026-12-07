@@ -80,6 +80,16 @@ const routes = [
         },
       },
       {
+        path: 'settings',
+        name: 'settings',
+        component: () => import('@/views/settings/SettingsView.vue'),
+        meta: {
+          title: '系统设置',
+          group: '系统设置',
+          roles: ['ADMIN'],
+        },
+      },
+      {
         path: 'departments',
         name: 'departments',
         component: () => import('@/views/DepartmentsView.vue'),
@@ -130,6 +140,16 @@ const routes = [
         component: () => import('@/views/MedicalRecordsView.vue'),
         meta: {
           title: '病历管理',
+          group: '门诊业务',
+          roles: ['ADMIN', 'DOCTOR'],
+        },
+      },
+      {
+        path: 'exam-orders',
+        name: 'exam-orders',
+        component: () => import('@/views/ExamOrdersView.vue'),
+        meta: {
+          title: '检查申请',
           group: '门诊业务',
           roles: ['ADMIN', 'DOCTOR'],
         },

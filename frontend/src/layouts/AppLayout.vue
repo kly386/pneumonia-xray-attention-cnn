@@ -16,8 +16,10 @@ import {
   Moon,
   OfficeBuilding,
   Reading,
+  Setting,
   Sunny,
   SwitchButton,
+  Tickets,
   TrendCharts,
   User,
 } from '@element-plus/icons-vue'
@@ -141,6 +143,13 @@ const allNavGroups = [
         roles: ['ADMIN', 'DOCTOR'],
       },
       {
+        label: '检查申请',
+        caption: '影像 / 检验申请单',
+        path: '/exam-orders',
+        icon: Tickets,
+        roles: ['ADMIN', 'DOCTOR'],
+      },
+      {
         label: '收费管理',
         caption: '账单与缴费流水',
         path: '/bills',
@@ -187,6 +196,13 @@ const allNavGroups = [
         caption: '指标与实验结论',
         path: '/model-info',
         icon: Cpu,
+      },
+      {
+        label: '系统设置',
+        caption: '角色与字典只读展示',
+        path: '/settings',
+        icon: Setting,
+        roles: ['ADMIN'],
       },
       {
         label: '用户管理',

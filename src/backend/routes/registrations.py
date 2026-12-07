@@ -29,6 +29,7 @@ from src.backend.hospital_common import (
     require_roles,
     to_china_datetime,
 )
+from src.backend.routes.visits import create_visit_from_registration
 from src.backend.schemas import (
     PrescriptionOrderCreate,
     RegistrationCreate,
@@ -425,34 +426,14 @@ def check_in(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    """接诊：创建唯一就诊记录，并把挂号状态推进到 IN_PROGRESS。"""
+    """接诊：创建唯一就诊记录，并把挂号状态推进到 IN_PROGRESS。
+
+    就诊状态机复用 visits 模块的 ``create_visit_from_registration``，
+    避免挂号与就诊两处各自维护接诊逻辑。
+    """
 
     item = get_or_404(db, Registration, registration_id, "挂号记录")
-    _require_visit_owner(item, current_user)
-    if item.status != "WAITING":
-        raise api_error(
-            status.HTTP_400_BAD_REQUEST,
-            "REGISTRATION_STATUS_INVALID",
-            "该挂号不能接诊（仅候诊状态可接诊）",
-            {"status": item.status},
-        ) from None
-
-    visit = db.query(Visit).filter(Visit.registration_id == item.id).first()
-    if visit is None:
-        visit = Visit(
-            registration_id=item.id,
-            doctor_id=item.doctor_id,
-            status="IN_PROGRESS",
-        )
-        db.add(visit)
-    elif visit.status == "DONE":
-        raise api_error(
-            status.HTTP_400_BAD_REQUEST,
-            "VISIT_ALREADY_DONE",
-            "该挂号已有完成的就诊记录",
-        ) from None
-
-    item.status = "IN_PROGRESS"
+    create_visit_from_registration(db, item, current_user)
     db.commit()
     db.refresh(item)
     return {

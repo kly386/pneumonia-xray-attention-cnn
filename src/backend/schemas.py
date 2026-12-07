@@ -397,3 +397,18 @@ class PrescriptionOrderCreate(BaseModel):
     drug_id: int = Field(gt=0)
     quantity: int = Field(gt=0)
     usage: Optional[str] = Field(default=None, max_length=255)
+
+
+class ExamOrderCreate(BaseModel):
+    """医生在就诊中开具影像 / 检验检查申请。"""
+
+    visit_id: int = Field(gt=0)
+    exam_type: str = Field(default="IMAGE", max_length=16)
+    item: str = Field(min_length=1, max_length=128)
+
+
+class ExamOrderUpdate(BaseModel):
+    """修改尚未执行的检查申请。"""
+
+    exam_type: Optional[str] = Field(default=None, min_length=1, max_length=16)
+    item: Optional[str] = Field(default=None, min_length=1, max_length=128)

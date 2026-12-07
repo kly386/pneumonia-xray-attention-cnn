@@ -45,8 +45,17 @@ const prescriptionForm = reactive({
   quantity: 1,
   usage: '',
 })
+const examForm = reactive({
+  exam_type: 'IMAGE',
+  item: '',
+})
+const examTypeOptions = [
+  { value: 'IMAGE', label: '影像检查' },
+  { value: 'LAB', label: '检验检查' },
+]
 const savingRecord = ref(false)
 const savingPrescription = ref(false)
+const savingExamOrder = ref(false)
 
 const canWrite = computed(() => ['IN_PROGRESS', 'DONE'].includes(detail.status))
 const canComplete = computed(() => detail.status === 'IN_PROGRESS')
@@ -218,6 +227,33 @@ async function createPrescription() {
     ElMessage.error(error.userMessage || error.message || '开方失败')
   } finally {
     savingPrescription.value = false
+  }
+}
+
+async function createExamOrder() {
+  if (!currentId.value || !canWrite.value || savingExamOrder.value) return
+  if (!detail.visit_id) {
+    ElMessage.warning('请先接诊生成就诊记录，再开具检查申请')
+    return
+  }
+  if (!examForm.item.trim()) {
+    ElMessage.warning('请填写检查项目')
+    return
+  }
+
+  savingExamOrder.value = true
+  try {
+    const { data } = await http.post('/exam-orders', {
+      visit_id: Number(detail.visit_id),
+      exam_type: examForm.exam_type,
+      item: examForm.item.trim(),
+    })
+    ElMessage.success(data?.message || '检查申请已开具')
+    examForm.item = ''
+  } catch (error) {
+    ElMessage.error(error.userMessage || error.message || '开具检查申请失败')
+  } finally {
+    savingExamOrder.value = false
   }
 }
 
@@ -407,6 +443,46 @@ onMounted(async () => {
                 />
               </el-form-item>
             </el-form>
+          </section>
+
+          <section class="editor-section">
+            <div class="section-heading">开检查申请</div>
+            <div class="prescription-grid">
+              <label>
+                <span>检查类型</span>
+                <el-select
+                  v-model="examForm.exam_type"
+                  :disabled="!canWrite"
+                  style="width: 100%"
+                >
+                  <el-option
+                    v-for="option in examTypeOptions"
+                    :key="option.value"
+                    :label="option.label"
+                    :value="option.value"
+                  />
+                </el-select>
+              </label>
+            </div>
+            <el-input
+              v-model="examForm.item"
+              :disabled="!canWrite"
+              class="prescription-usage"
+              placeholder="检查项目，如 胸部 X 光片（AI 辅助筛查）"
+            />
+            <div class="prescription-actions">
+              <el-button
+                type="primary"
+                :disabled="!canWrite"
+                :loading="savingExamOrder"
+                @click="createExamOrder"
+              >
+                开具检查申请
+              </el-button>
+            </div>
+            <p class="editor-hint">
+              检查申请生成待缴费账单，技师在影像 / 检验模块登记执行；检查费由收费员在收费管理统一收取。
+            </p>
           </section>
 
           <section class="editor-section">
