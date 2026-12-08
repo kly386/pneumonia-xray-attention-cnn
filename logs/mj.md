@@ -141,3 +141,49 @@ C:\Users\29542\.conda\envs\pytorch\python.exe -m src.train.train_baseline --skip
 
 ---
 **后续任务**：E2 已定稿（基线 = 最终模型），份内三件套（保底基线 / 注意力消融 / 最佳模型产出）全部完成；下一步配合下游（伍梦圆 Grad-CAM/ONNX、杨思彤 FastAPI）做好模型交接，时间富余再按第五节"接下来"表做可选拓展实验。
+
+---
+
+# 2026-12-08 工作日志（智慧医院系统：影像科 AI 接入 + 需求分析）
+
+- **今日状态：** ✅ 完成本轮 P0 —— 将 AI 肺炎筛查接入影像科检查流程（`routes/studies.py`），并提交《需求分析》文档；端到端冒烟全部通过。
+
+## 一、今日完成事项
+
+| 序号 | 事项 | 状态 | 说明 |
+|---|---|---|---|
+| 1 | 对齐远端与建分支 | ✅ | `main` 快进到 `origin/main @4e6e36c`；从 `main` 新建 `feat/studies-minjuan`（未使用旧 `minjuan`，避免覆盖新版进度总览） |
+| 2 | 影像检查模块落地 | ✅ | 新建 `src/backend/routes/studies.py`：列表、详情、`POST /from-order/{order_id}`、`POST /{study_id}/upload` |
+| 3 | 路由挂载 | ✅ | `routes/__init__.py` 导入/导出 studies；`main.py` `include_router(studies_routes.router)` |
+| 4 | 文件校验与保存复用 | ✅ | 延迟导入复用 `main.py::_read_and_validate_image` / `_save_original_image`，避免循环依赖 |
+| 5 | AI 推理与 Grad-CAM | ✅ | 调用 `model_loader.predict_image`（阈值 0.5101）+ `generate_gradcam`；失败降级 `UNAVAILABLE` |
+| 6 | 结果写回 | ✅ | `Study(DONE,image_url)` + `HistoryRecord(study_id,patient_id,user_id=申请医生)` + `Report(DRAFT)`；`ExamOrder→EXECUTED` |
+| 7 | 本地端到端冒烟 | ✅ | 临时库 + 直接签 JWT 绕过验证码：登记 201 → 上传 200 → 状态机/权限/写回/OpenAPI 全通过 |
+| 8 | 需求分析文档 | ✅ | 新建 `docs/需求分析.md`（13 模块新口径 + 影像科 AI 子流程 + `/api/studies` 接口与验收） |
+
+## 二、本地自测覆盖
+
+- 医生（`physician`，DOCTOR）登记/上传 → **403**（写权限仅 ADMIN/TECHNICIAN）。
+- 技师登记 → **201**，`Study.status=PENDING`；重复登记 → **400**。
+- 上传真实胸片 → **200**，返回 `label/probs/threshold`，Grad-CAM `AVAILABLE`。
+- 重复上传 → **400**；`Study→DONE`、`ExamOrder→EXECUTED`、`Report→DRAFT`、`HistoryRecord.user_id==order.doctor_id` 全部断言通过。
+- 非申请医生查看详情 → **403**；管理员查看 → **200**；技师列表 → **200**。
+- OpenAPI 已注册 `/api/studies`、`/api/studies/{id}`、`/api/studies/from-order/{id}`、`/api/studies/{id}/upload`。
+
+> 说明：本地为跑通推理临时用冻结的 `resnet50_baseline.pt` 导出了 FP32 ONNX（`models/onnx/` 被 gitignore，不入库）；线上仍以伍梦圆交付的 ONNX 为准。
+
+## 三、关键设计决策
+
+1. **AI 结果归属**：`HistoryRecord.user_id = ExamOrder.doctor_id`（申请医生），上传动作记在 `Study.technician_id`，保证医生历史里能看到自己患者的筛查结果。
+2. **状态机**：仅 `ORDERED` 可登记；`DONE` 禁止重复上传；上传成功推进 `ExamOrder=EXECUTED`，报告保留 `DRAFT` 交报告中心复核。
+3. **契约遵守**：分页/错误格式/角色守卫全部走 `hospital_common`，未自建表、未改迁移。
+4. **降级策略**：Grad-CAM 失败不影响分类主结果，接口仍 200，`gradcam.status=UNAVAILABLE`。
+
+## 四、下一步
+
+| 优先级 | 事项 | 负责 |
+|---|---|---|
+| P0 | 与杨思彤联调：检查申请 → studies 登记/上传全链路 | 闵娟 + 杨思彤 |
+| P0 | 与伍梦圆联调：报告中心读取 `Report(DRAFT)`、统计看板 AI 使用率 | 闵娟 + 伍梦圆 |
+| P1 | 前端影像科页面接入 `/api/studies` | 杨思彤/前端 |
+| P1 | 用交付的 ONNX（FP32）替换本地临时导出件做一次联调回归 | 闵娟 |
