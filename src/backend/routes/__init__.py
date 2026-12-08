@@ -8,7 +8,7 @@
 已落地模块：
 - 开璐瑶：departments / users / patients / registrations / bills / drugs
 - 杨思彤：visits / exam_orders / settings
-- 闵娟：studies（待接入）
+- 闵娟：studies（影像检查 + AI 辅助筛查接入）
 - 伍梦圆：lab_results / reports / stats（待接入）
 """
 
@@ -19,6 +19,7 @@ from src.backend.routes import exam_orders as exam_orders
 from src.backend.routes import patients as patients
 from src.backend.routes import registrations as registrations
 from src.backend.routes import settings as settings
+from src.backend.routes import studies as studies
 from src.backend.routes import users as users
 from src.backend.routes import visits as visits
 
@@ -30,6 +31,7 @@ __all__ = [
     "patients",
     "registrations",
     "settings",
+    "studies",
     "users",
     "visits",
 ]
