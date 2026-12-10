@@ -58,6 +58,7 @@ from src.backend.routes import exam_orders as exam_orders_routes
 from src.backend.routes import patients as patients_routes
 from src.backend.routes import registrations as registrations_routes
 from src.backend.routes import settings as settings_routes
+from src.backend.routes import studies as studies_routes
 from src.backend.routes import users as users_routes
 from src.backend.routes import visits as visits_routes
 from src.backend.schemas import (
@@ -155,6 +156,7 @@ app.include_router(exam_orders_routes.router)
 app.include_router(bills_routes.router)
 app.include_router(drugs_routes.router)
 app.include_router(settings_routes.router)
+app.include_router(studies_routes.router)
 
 
 @app.get("/", include_in_schema=False)
