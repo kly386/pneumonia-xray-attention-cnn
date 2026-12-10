@@ -187,3 +187,36 @@ C:\Users\29542\.conda\envs\pytorch\python.exe -m src.train.train_baseline --skip
 | P0 | 与伍梦圆联调：报告中心读取 `Report(DRAFT)`、统计看板 AI 使用率 | 闵娟 + 伍梦圆 |
 | P1 | 前端影像科页面接入 `/api/studies` | 杨思彤/前端 |
 | P1 | 用交付的 ONNX（FP32）替换本地临时导出件做一次联调回归 | 闵娟 |
+
+---
+
+# 2026-12-10 工作日志（P0 联调自测）
+
+- **今日状态：** ✅ 三项 P0 已用真实 API / 真实模型跑通验证，产出联调交接文档；发现 1 个需拍板的契约点（缴费是否拦截）。
+
+## 一、三项 P0 验证结果
+
+| # | 事项 | 结果 |
+|---|---|---|
+| 1 | 检查申请 → studies 顺接 | ✅ `POST /api/exam-orders`(201) → `from-order`(201) → `upload`(200)；写回全部正确 |
+| 2 | 报告/统计字段契约 | ✅ `Report(DRAFT, ai_label, conclusion, report_doctor_id)` 与 `HistoryRecord(study_id, patient_id, user_id=申请医生, prediction, prob_pneumonia)` 均可直接聚合 |
+| 3 | ONNX 口径回归 | ✅ 同一张真实胸片 PT vs ONNX `prob_pneumonia` delta=1.81e-8，label 一致 |
+
+## 二、发现的问题 / 待拍板
+
+1. **缴费口径矛盾**：`exam_orders` 文案“缴费后到科室检查”，但 `studies` 不校验 `pay_status`，未缴费也能登记/上传；而 D0 演示主线又是“检查→出报告→收费”。已记录待杨思彤/组长拍板**是否强制 PAID**，我暂未改代码。
+2. **正式 ONNX 未到**：当前 `models/onnx/resnet50_baseline.onnx` 是我 12-08 临时导出件（gitignore，不入库），非伍梦圆交付件；但其与 PT 口径一致，正式件到位后直接替换即可。
+3. `routes/reports.py`、`routes/stats.py` 尚未出现（伍梦圆待交付），已提供字段与统计 SQL 口径。
+
+## 三、产出
+
+- 新增 `docs/studies_联调交接.md`：接口契约、错误码、报告/统计字段、统计 SQL、ONNX 回归与待确认事项。
+- 本地验证脚本（临时，不入库）：`C:\Users\29542\AppData\Local\Temp\opencode\p0_integration_check.py`。
+
+## 四、下一步
+
+| 优先级 | 事项 | 负责 |
+|---|---|---|
+| P0 | 答复“缴费是否拦截登记/上传”，如强制则我加 `EXAM_UNPAID` | 杨思彤/组长 → 闵娟 |
+| P0 | 伍梦圆交付正式 FP32 ONNX，替换后回归 | 伍梦圆 |
+| P1 | 伍梦圆落地 `reports/stats` 后做一次真实联调 | 闵娟 + 伍梦圆 |
