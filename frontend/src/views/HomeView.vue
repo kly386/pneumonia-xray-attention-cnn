@@ -29,11 +29,6 @@ const welcomeTitle = computed(() =>
 const departmentName = computed(
   () => userStore.user?.department || userStore.doctorAffiliation.split(' · ')[0] || '呼吸内科',
 )
-const description = computed(() =>
-  isDoctor.value
-    ? '这里只展示你自己的门诊待办：先接诊候诊患者，再写病历、开处方。'
-    : '从工作台快速进入各业务模块，AI 辅助筛查作为影像科检查环节的智能模块。',
-)
 
 const todos = ref([
   { key: 'waiting', label: '我的待接诊', value: 0, hint: '名下候诊患者', tone: 'is-waiting' },
@@ -122,7 +117,6 @@ onMounted(loadTodos)
   <main class="home-page page-shell">
     <header class="home-hero">
       <h1 class="home-greeting">{{ welcomeTitle }}</h1>
-      <p class="page-description">{{ description }}</p>
       <div class="home-identity">
         <span class="home-role">角色: {{ roleLabel }} | 科室: {{ departmentName }}</span>
       </div>
@@ -156,14 +150,6 @@ onMounted(loadTodos)
           <el-icon class="home-link__arrow"><ArrowRight /></el-icon>
         </button>
       </div>
-    </section>
-
-    <section class="home-note glass-panel--soft">
-      <strong>使用说明</strong>
-      <p>
-        医生登录后只看自己的门诊待办；收费、药房和用户管理由对应角色进入。
-        AI 辅助筛查结果仅作辅助参考，不替代执业医师的综合判断。
-      </p>
     </section>
   </main>
 </template>
@@ -310,20 +296,5 @@ onMounted(loadTodos)
 
 .home-link__arrow {
   color: var(--text-tertiary);
-}
-
-.home-note {
-  padding: 16px 18px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1.7;
-}
-
-.home-note strong {
-  color: var(--text-primary);
-}
-
-.home-note p {
-  margin: 6px 0 0;
 }
 </style>
