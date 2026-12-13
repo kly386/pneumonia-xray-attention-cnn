@@ -442,7 +442,7 @@ created_at
 推荐使用项目内 Python 3.12 环境：
 
 ```powershell
-cd "D:\QQ\肺炎X光片智能辅助诊断系统"
+cd "D:\QQ\智慧医院管理系统"
 .\.backend-venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
@@ -466,7 +466,7 @@ powershell -ExecutionPolicy Bypass -File .\run_backend.ps1
 ### 2. 前端
 
 ```powershell
-cd "D:\QQ\肺炎X光片智能辅助诊断系统\frontend"
+cd "D:\QQ\智慧医院管理系统\frontend"
 npm install
 npm run dev
 ```
@@ -474,7 +474,7 @@ npm run dev
 或使用脚本：
 
 ```powershell
-cd "D:\QQ\肺炎X光片智能辅助诊断系统"
+cd "D:\QQ\智慧医院管理系统"
 powershell -ExecutionPolicy Bypass -File .\run_frontend.ps1
 ```
 
