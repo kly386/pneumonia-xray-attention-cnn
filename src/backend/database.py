@@ -327,6 +327,9 @@ class Report(Base):
     report_doctor_id = Column(
         Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True
     )
+    reviewed_by_id = Column(
+        Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
     reviewed_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, nullable=False, default=_utc_now_naive)
 
@@ -519,6 +522,31 @@ def _ensure_history_link_columns() -> None:
             logger.info("已为 history_records 补充字段：%s", column_name)
 
 
+def _ensure_report_review_columns() -> None:
+    """为已有 reports 表补加审核人字段，保留既有报告数据。
+
+    D0 契约原有 `report_doctor_id` 仅表示报告归属医生；报告中心在发布时
+    需要单独记录「审核人」，因此补加 `reviewed_by_id`，只加列不重建。
+    """
+
+    inspector = inspect(engine)
+    if not inspector.has_table(Report.__tablename__):
+        return
+
+    existing_columns = {
+        column["name"]
+        for column in inspector.get_columns(Report.__tablename__)
+    }
+    if "reviewed_by_id" in existing_columns:
+        return
+
+    with engine.begin() as connection:
+        connection.execute(
+            text("ALTER TABLE reports ADD COLUMN reviewed_by_id INTEGER")
+        )
+        logger.info("已为 reports 补充字段：reviewed_by_id")
+
+
 def init_db() -> None:
     """迁移旧表并创建当前版本所需数据库表。"""
 
@@ -528,6 +556,7 @@ def init_db() -> None:
     _ensure_user_profile_columns()
     _ensure_user_rbac_columns()
     _ensure_history_link_columns()
+    _ensure_report_review_columns()
 
 
 def get_db() -> Generator[Session, None, None]:

@@ -197,7 +197,7 @@ async function loadSummary() {
     })
     Object.keys(summary).forEach((key) => delete summary[key])
     Object.assign(summary, data || {})
-  } catch (error) {
+  } catch {
     // KPI 加载失败不影响主表格使用。
   }
 }

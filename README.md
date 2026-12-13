@@ -44,6 +44,9 @@
 | 独立病历模块 | 已完成 | `/records` 电子病历书写、AI 参考、开方、完成与归档 |
 | 用户 / 科室管理 | 已完成 | 五角色权限、科室 CRUD、账号启停 |
 | 收费 / 药房管理 | 已完成 | 账单与缴费幂等、原子扣库存、库存预警 |
+| 检验科检查 | 已完成 | 检验申请查询、结果录入/修改/删除、检验报告草稿 |
+| 报告中心 | 已完成 | 影像/检验报告查询、草稿编辑、医生审核发布、AI 采纳率 |
+| 统计看板 | 已完成 | 门诊量、科室工作量、收入、检查量、AI 与报告统计 |
 | 示例种子数据 | 已完成 | `python -m src.backend.seed_demo` 可重复执行 |
 | 接口契约 | 已完成 | `docs/D0_接口契约.md` |
 
@@ -121,6 +124,12 @@
 - 胸部 3D 热区使用 CSS2DObject 跟随模型；
 - 点击热区显示呼吸系统与肺炎科普卡片。
 
+### 8. 检验检查、报告中心与统计看板
+
+- **检验检查** `/lab-results`：待录入检验申请与已录入结果双页签；技师/管理员录入后自动生成检验报告草稿；检查费未缴不可录入；报告发布后禁止改删；
+- **报告中心** `/reports`：影像与检验报告统一查询；医生/管理员可编辑草稿、发布报告并写入审核人/审核时间；自动统计 AI 采纳率；
+- **统计看板** `/hospital-stats`：仅管理员可见，展示门诊量、科室工作量、收入构成、检查量、AI 阳性率、报告数与 7 天趋势；与老 AI 看板 `/dashboard` 相互独立。
+
 ---
 
 ## 五、页面路由
@@ -132,6 +141,10 @@
 | `/registrations` | 挂号管理 | 主操作 + 更多下拉，接诊直达病历抽屉 |
 | `/records` | 病历管理 | 独立电子病历模块，支持 `?registrationId=<id>` 深链 |
 | `/patients` | 患者管理 | 脱敏患者主索引 |
+| `/exam-orders` | 检查申请 | 影像 / 检验申请单 |
+| `/studies` | 影像检查 | ADMIN / DOCTOR / TECHNICIAN |
+| `/lab-results` | 检验检查 | ADMIN / DOCTOR / TECHNICIAN |
+| `/reports` | 报告中心 | ADMIN / DOCTOR / TECHNICIAN |
 | `/bills` | 收费管理 | ADMIN / CASHIER |
 | `/drugs` | 药房管理 | ADMIN / PHARMACIST |
 | `/users` | 用户管理 | ADMIN |
@@ -140,6 +153,7 @@
 | `/holo-body` | 全息人体科普 | GLB 3D 人体、胸部热区、科普卡片 |
 | `/history` | 历史记录 | 分页、筛选、详情、删除 |
 | `/dashboard` | 数据看板 | 阴阳性饼图与 7 天趋势 |
+| `/hospital-stats` | 统计看板 | ADMIN，门诊/收入/AI/报告运营看板 |
 | `/model-info` | 模型信息 | 指标与 E1/E2/E3/E7 实验结论 |
 ---
 
@@ -351,7 +365,16 @@ else: NORMAL
 | `POST` | `/api/predict` | 上传胸片并执行 ONNX 推理 |
 | `GET` | `/api/history` | 分页查询当前用户历史 |
 | `DELETE` | `/api/history/{id}` | 删除当前用户历史记录 |
-| `GET` | `/api/stats/dashboard` | 获取 KPI、分布和 7 天趋势 |
+| `GET` | `/api/stats/dashboard` | 获取 AI 看板 KPI、分布和 7 天趋势 |
+| `GET` | `/api/stats/hospital` | 医院运营统计看板（ADMIN） |
+| `GET` | `/api/lab-results/summary` | 检验 KPI |
+| `GET` | `/api/lab-results/pending` | 待录入检验申请分页 |
+| `GET` / `POST` | `/api/lab-results` | 检验结果分页 / 录入 |
+| `PUT` / `DELETE` | `/api/lab-results/{id}` | 修改 / 删除检验结果（ADMIN/TECHNICIAN） |
+| `GET` | `/api/reports` | 报告分页（含影像/检验） |
+| `GET` | `/api/reports/{id}` | 报告详情 |
+| `PUT` | `/api/reports/{id}` | 编辑报告草稿（ADMIN/DOCTOR） |
+| `POST` | `/api/reports/{id}/publish` | 发布报告（ADMIN/DOCTOR） |
 | `GET` | `/api/model/info` | 获取在线模型信息 |
 | `GET` | `/api/health` | 后端健康检查 |
 | `GET` | `/docs` | Swagger API 文档 |

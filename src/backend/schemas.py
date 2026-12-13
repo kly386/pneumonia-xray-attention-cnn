@@ -412,3 +412,34 @@ class ExamOrderUpdate(BaseModel):
 
     exam_type: Optional[str] = Field(default=None, min_length=1, max_length=16)
     item: Optional[str] = Field(default=None, min_length=1, max_length=128)
+
+
+class LabResultCreate(BaseModel):
+    """技师为检验申请录入检验结果。"""
+
+    order_id: int = Field(gt=0)
+    item: str = Field(min_length=1, max_length=128)
+    result: Optional[str] = Field(default=None, max_length=255)
+    reference_range: Optional[str] = Field(default=None, max_length=128)
+
+
+class LabResultUpdate(BaseModel):
+    """修改检验结果。"""
+
+    item: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    result: Optional[str] = Field(default=None, max_length=255)
+    reference_range: Optional[str] = Field(default=None, max_length=128)
+
+
+class ReportUpdate(BaseModel):
+    """医生在报告草稿阶段填写结论与复核标签。"""
+
+    doctor_label: Optional[Literal["NORMAL", "PNEUMONIA"]] = None
+    conclusion: Optional[str] = Field(default=None, max_length=1000)
+
+
+class ReportPublish(BaseModel):
+    """报告审核发布：可覆盖医生复核标签与结论。"""
+
+    doctor_label: Optional[Literal["NORMAL", "PNEUMONIA"]] = None
+    conclusion: Optional[str] = Field(default=None, max_length=1000)

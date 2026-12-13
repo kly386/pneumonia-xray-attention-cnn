@@ -7,7 +7,6 @@ import {
   Lock,
   Monitor,
   OfficeBuilding,
-  Refresh,
   TrendCharts,
   User,
 } from '@element-plus/icons-vue'

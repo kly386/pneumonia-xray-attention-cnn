@@ -27,7 +27,7 @@ onMounted(async () => {
     ])
     roles.value = rolesRes.data?.items || []
     dictionaries.value = dictRes.data || {}
-  } catch (error) {
+  } catch {
     roles.value = []
     dictionaries.value = {}
   } finally {

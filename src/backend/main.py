@@ -55,10 +55,13 @@ from src.backend.routes import bills as bills_routes
 from src.backend.routes import departments as departments_routes
 from src.backend.routes import drugs as drugs_routes
 from src.backend.routes import exam_orders as exam_orders_routes
+from src.backend.routes import lab_results as lab_results_routes
 from src.backend.routes import patients as patients_routes
 from src.backend.routes import prescriptions as prescriptions_routes
 from src.backend.routes import registrations as registrations_routes
+from src.backend.routes import reports as reports_routes
 from src.backend.routes import settings as settings_routes
+from src.backend.routes import stats as stats_routes
 from src.backend.routes import studies as studies_routes
 from src.backend.routes import users as users_routes
 from src.backend.routes import visits as visits_routes
@@ -159,6 +162,9 @@ app.include_router(drugs_routes.router)
 app.include_router(settings_routes.router)
 app.include_router(studies_routes.router)
 app.include_router(prescriptions_routes.router)
+app.include_router(lab_results_routes.router)
+app.include_router(reports_routes.router)
+app.include_router(stats_routes.router)
 
 
 @app.get("/", include_in_schema=False)

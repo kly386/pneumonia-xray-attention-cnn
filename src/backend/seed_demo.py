@@ -8,7 +8,9 @@
 from __future__ import annotations
 
 import logging
+import shutil
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from src.backend.auth import ensure_demo_user
 from src.backend.config import IS_DEMO_MODE
@@ -38,9 +40,97 @@ DEMO_PASSWORD = "123456"
 REGISTRATION_FEE = 25.0
 EXAM_FEE = 120.0
 
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+_UPLOAD_DIR = Path(__file__).resolve().parent / "uploads"
+_ORIGINAL_URL_PREFIX = "/api/files/originals"
+_HEATMAP_URL_PREFIX = "/api/files/heatmaps"
+_DEMO_IMAGE_SAMPLES = {
+    5: (
+        _PROJECT_ROOT
+        / "data"
+        / "processed"
+        / "val"
+        / "PNEUMONIA"
+        / "person1004_virus_1686.jpeg",
+        _PROJECT_ROOT
+        / "reports"
+        / "figures"
+        / "gradcam"
+        / "person1004_virus_1686_PNEUMONIA__gradcam.png",
+    ),
+    6: (
+        _PROJECT_ROOT
+        / "data"
+        / "processed"
+        / "val"
+        / "NORMAL"
+        / "IM-0003-0001.jpeg",
+        _PROJECT_ROOT
+        / "reports"
+        / "figures"
+        / "gradcam"
+        / "IM-0003-0001_NORMAL__gradcam.png",
+    ),
+    7: (
+        _PROJECT_ROOT
+        / "data"
+        / "processed"
+        / "val"
+        / "PNEUMONIA"
+        / "person1010_bacteria_2941.jpeg",
+        _PROJECT_ROOT
+        / "reports"
+        / "figures"
+        / "gradcam"
+        / "person1010_bacteria_2941_PNEUMONIA__gradcam.png",
+    ),
+    8: (
+        _PROJECT_ROOT
+        / "data"
+        / "processed"
+        / "val"
+        / "NORMAL"
+        / "IM-0016-0001.jpeg",
+        _PROJECT_ROOT
+        / "reports"
+        / "figures"
+        / "gradcam"
+        / "IM-0016-0001_NORMAL__gradcam.png",
+    ),
+    10: (
+        _PROJECT_ROOT
+        / "data"
+        / "processed"
+        / "val"
+        / "PNEUMONIA"
+        / "person1004_virus_1686.jpeg",
+        _PROJECT_ROOT
+        / "reports"
+        / "figures"
+        / "gradcam"
+        / "person1004_virus_1686_PNEUMONIA__gradcam.png",
+    ),
+}
+
 
 def _utc_now_naive() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _seed_demo_image(source: Path, subdir: str, filename: str) -> str:
+    if not source.is_file():
+        return ""
+    target_dir = _UPLOAD_DIR / subdir
+    target = target_dir / filename
+    try:
+        target_dir.mkdir(parents=True, exist_ok=True)
+        if not target.exists():
+            shutil.copy2(source, target)
+    except OSError:
+        logger.exception("示例图片写入失败：%s", source)
+        return ""
+    prefix = _ORIGINAL_URL_PREFIX if subdir == "originals" else _HEATMAP_URL_PREFIX
+    return f"{prefix}/{filename}"
 
 
 def _ensure_department(db, name: str, code: str, dept_type: str) -> Department:
@@ -285,13 +375,19 @@ def _ensure_exam_order(
     return item
 
 
-def _ensure_study(db, order: ExamOrder, technician: User) -> Study:
+def _ensure_study(
+    db,
+    order: ExamOrder,
+    technician: User,
+    *,
+    image_url: str | None = None,
+) -> Study:
     item = db.query(Study).filter(Study.order_id == order.id).first()
     if item is None:
         item = Study(
             order_id=order.id,
             technician_id=technician.id,
-            image_url=None,
+            image_url=image_url,
             exam_time=_utc_now_naive(),
             status="DONE",
         )
@@ -299,23 +395,49 @@ def _ensure_study(db, order: ExamOrder, technician: User) -> Study:
         db.flush()
     else:
         item.technician_id = technician.id
+        if image_url:
+            item.image_url = image_url
     return item
 
 
-def _ensure_report(db, order: ExamOrder, report_no: str, doctor: User) -> Report:
+def _ensure_report(
+    db,
+    order: ExamOrder,
+    report_no: str,
+    doctor: User,
+    *,
+    ai_label: str | None = None,
+    doctor_label: str | None = None,
+    status: str = "DRAFT",
+    reviewed_by: User | None = None,
+    conclusion: str | None = None,
+) -> Report:
+    """幂等维护报告：草稿保留待复核，发布报告写入审核人与审核时间。"""
+
     item = db.query(Report).filter(Report.report_no == report_no).first()
     if item is None:
-        item = Report(
-            order_id=order.id,
-            report_no=report_no,
-            status="DRAFT",
-            conclusion="影像检查已完成，AI 结果与报告草稿待医生复核（示例数据）",
-            report_doctor_id=doctor.id,
-        )
+        item = Report(order_id=order.id, report_no=report_no)
         db.add(item)
         db.flush()
+
+    item.order_id = order.id
+    item.report_doctor_id = doctor.id
+    item.ai_label = ai_label
+    item.doctor_label = doctor_label
+    item.status = status
+    if conclusion is not None:
+        item.conclusion = conclusion
+    elif not item.conclusion:
+        item.conclusion = "影像检查已完成，AI 结果与报告草稿待医生复核（示例数据）"
+
+    if status == "PUBLISHED":
+        reviewer = reviewed_by or doctor
+        item.reviewed_by_id = reviewer.id
+        if item.reviewed_at is None:
+            item.reviewed_at = _utc_now_naive() - timedelta(minutes=30)
     else:
-        item.report_doctor_id = doctor.id
+        item.reviewed_by_id = None
+        item.reviewed_at = None
     return item
 
 
@@ -327,6 +449,8 @@ def _ensure_history_record(
     study: Study,
     prediction: str,
     confidence: float,
+    original_url: str = "",
+    heatmap_url: str = "",
 ) -> HistoryRecord:
     """为示例患者关联一条 AI 筛查记录，供医生接诊抽屉展示。"""
 
@@ -349,6 +473,8 @@ def _ensure_history_record(
             prob_pneumonia=confidence if prediction == "PNEUMONIA" else 1 - confidence,
             age=45,
             gender=patient.gender,
+            original_url=original_url or None,
+            heatmap_url=heatmap_url or None,
             study_id=study.id,
             patient_id=patient.id,
         )
@@ -363,6 +489,10 @@ def _ensure_history_record(
         item.prob_pneumonia = (
             confidence if prediction == "PNEUMONIA" else 1 - confidence
         )
+        if original_url:
+            item.original_url = original_url
+        if heatmap_url:
+            item.heatmap_url = heatmap_url
     return item
 
 
@@ -548,10 +678,25 @@ def seed_demo() -> dict:
                     db, registration, doctor_user, status
                 )
 
-        # 为已完成就诊配置检查申请、影像检查、检验结果与 AI 筛查记录。
+        # 影像报告示例覆盖三种状态，便于演示报告中心与 AI 采纳率：
+        #   5 / 6：已发布且采纳 AI 标签；7：已发布但医生否决 AI；
+        #   8 / 10：待医生复核的草稿。
+        image_report_specs = {
+            5: {"prediction": "PNEUMONIA", "confidence": 0.91,
+                "status": "PUBLISHED", "doctor_label": "PNEUMONIA"},
+            6: {"prediction": "NORMAL", "confidence": 0.86,
+                "status": "PUBLISHED", "doctor_label": "NORMAL"},
+            7: {"prediction": "PNEUMONIA", "confidence": 0.91,
+                "status": "PUBLISHED", "doctor_label": "NORMAL"},
+            8: {"prediction": "NORMAL", "confidence": 0.86,
+                "status": "DRAFT", "doctor_label": None},
+            10: {"prediction": "PNEUMONIA", "confidence": 0.91,
+                 "status": "DRAFT", "doctor_label": None},
+        }
         for index in (5, 6, 7, 8, 10):
             visit = visits[index]
             patient = patients[index - 1]
+            spec = image_report_specs[index]
             image_order = _ensure_exam_order(
                 db,
                 order_no=f"E{today}{index:04d}",
@@ -559,20 +704,61 @@ def seed_demo() -> dict:
                 doctor=doctor_user,
                 exam_type="IMAGE",
                 item_name="胸部 X 光片（AI 辅助筛查）",
-                status="REPORTED",
+                status="REPORTED" if spec["status"] == "PUBLISHED" else "EXECUTED",
                 pay_status="PAID",
                 cashier=cashier,
                 patient=patient,
             )
-            study = _ensure_study(db, image_order, technician)
-            _ensure_report(db, image_order, f"RPT{today}{index:04d}", doctor_user)
+            original_url = ""
+            heatmap_url = ""
+            sample = _DEMO_IMAGE_SAMPLES.get(index)
+            if sample:
+                original_source, heatmap_source = sample
+                original_url = _seed_demo_image(
+                    original_source,
+                    "originals",
+                    f"demo_report_{index}_original{original_source.suffix.lower()}",
+                )
+                heatmap_url = _seed_demo_image(
+                    heatmap_source,
+                    "heatmaps",
+                    f"demo_report_{index}_gradcam.png",
+                )
+            study = _ensure_study(
+                db,
+                image_order,
+                technician,
+                image_url=original_url or None,
+            )
+            if spec["status"] == "PUBLISHED":
+                conclusion = (
+                    "双肺见斑片状实变影，考虑感染性病变（示例数据），"
+                    "请结合临床与检验结果复核。"
+                    if spec["prediction"] == "PNEUMONIA"
+                    else "双肺纹理清晰，未见明显实变影（示例数据），请结合临床复核。"
+                )
+            else:
+                conclusion = "AI 辅助筛查已完成，结果与结论待医生复核（示例数据）。"
+            _ensure_report(
+                db,
+                image_order,
+                f"RPT{today}{index:04d}",
+                doctor_user,
+                ai_label=spec["prediction"],
+                doctor_label=spec["doctor_label"],
+                status=spec["status"],
+                reviewed_by=doctor_user,
+                conclusion=conclusion,
+            )
             _ensure_history_record(
                 db,
                 doctor=doctor_user,
                 patient=patient,
                 study=study,
-                prediction="PNEUMONIA" if index in {5, 7, 10} else "NORMAL",
-                confidence=0.91 if index in {5, 7, 10} else 0.86,
+                prediction=spec["prediction"],
+                confidence=spec["confidence"],
+                original_url=original_url,
+                heatmap_url=heatmap_url,
             )
 
         lab_order = _ensure_exam_order(
@@ -588,6 +774,20 @@ def seed_demo() -> dict:
             patient=patients[5],
         )
         _ensure_lab_result(db, lab_order, lab_technician, "白细胞计数")
+        _ensure_report(
+            db,
+            lab_order,
+            f"LRPT{today}0006",
+            doctor_user,
+            ai_label=None,
+            doctor_label=None,
+            status="PUBLISHED",
+            reviewed_by=doctor_user,
+            conclusion=(
+                "血常规：白细胞计数处于参考范围，未见明显感染征象（示例数据），"
+                "请结合影像与临床表现综合判断。"
+            ),
+        )
 
         # 一张未缴费检查申请，供收费示例使用。
         _ensure_exam_order(

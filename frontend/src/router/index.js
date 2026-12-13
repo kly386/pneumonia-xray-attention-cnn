@@ -71,6 +71,16 @@ const routes = [
         },
       },
       {
+        path: 'hospital-stats',
+        name: 'hospital-stats',
+        component: () => import('@/views/HospitalStatsView.vue'),
+        meta: {
+          title: '统计看板',
+          group: '概览',
+          roles: ['ADMIN'],
+        },
+      },
+      {
         path: 'model-info',
         name: 'model-info',
         component: () => import('@/views/ModelInfoView.vue'),
@@ -160,6 +170,26 @@ const routes = [
         component: () => import('@/views/StudiesView.vue'),
         meta: {
           title: '影像检查',
+          group: '门诊业务',
+          roles: ['ADMIN', 'DOCTOR', 'TECHNICIAN'],
+        },
+      },
+      {
+        path: 'lab-results',
+        name: 'lab-results',
+        component: () => import('@/views/LabResultsView.vue'),
+        meta: {
+          title: '检验检查',
+          group: '门诊业务',
+          roles: ['ADMIN', 'DOCTOR', 'TECHNICIAN'],
+        },
+      },
+      {
+        path: 'reports',
+        name: 'reports',
+        component: () => import('@/views/ReportsView.vue'),
+        meta: {
+          title: '报告中心',
           group: '门诊业务',
           roles: ['ADMIN', 'DOCTOR', 'TECHNICIAN'],
         },

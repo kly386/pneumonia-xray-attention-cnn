@@ -68,7 +68,7 @@ export const useUserStore = defineStore('user', () => {
 
   function updateUser(userData) {
     if (!userData) return
-    user.value = { ...(user.value || {}), ...userData }
+    user.value = { ...user.value, ...userData }
     sessionStorage.setItem(USER_KEY, JSON.stringify(user.value))
   }
 
