@@ -85,6 +85,7 @@
 
 ### 本轮完成
 - **收费前置（先缴费后业务）**：新增 `hospital_common.require_paid_bill()`；接诊校验挂号费、影像登记/上传校验检查费、发药校验药费，未缴统一返回 `400 PAYMENT_REQUIRED`。
+- **数据可见性口径**：拍板“数据可见、业务动作严格前置”，缴费校验只挂写动作，不按 `pay_status` 隐藏列表；已写入 D0 契约 6.1。
 - **处方发药主线**：新增 `src/backend/routes/prescriptions.py`（待发药列表、处方详情、按处方发药）；发药复用医生处方与原药费账单，原子扣库存，禁止重复发药；旧 `POST /api/drugs/{id}/dispense` 保留但停用，返回 `DISPENSE_REQUIRES_PRESCRIPTION`。
 - **前端补齐**：新建 `StudiesView.vue`（技师登记/上传、医生查看 AI 结果与热力图）与 `PrescriptionsView.vue`（默认待发药、药费未缴禁用发药）；`DrugsView.vue` 移除手填就诊 ID 与支付状态弹窗；挂号/病历页显示缴费状态并禁用未缴费接诊。
 - **菜单一致性**：`settings.py` 的 `ROLE_MATRIX` 改为与实际页面一致；「处方管理」不单列页面，避免承诺不存在页面。
@@ -99,5 +100,4 @@
 ### 待跟进
 - 伍梦圆交付 `lab_results` / `reports` / `stats` 及前端页面。
 - 正式 FP32 ONNX 交付件入库。
-- 下游医生/药师是否“缴费后才可见数据”口径待拍板（当前仅限制业务动作）。
 - 《项目总结报告》与答辩 PPT。
