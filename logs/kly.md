@@ -109,3 +109,26 @@
 - 伍梦圆交付 `lab_results` / `reports` / `stats` 及前端页面。
 - 正式 FP32 ONNX 交付件入库。
 - 《项目总结报告》与答辩 PPT。
+
+---
+
+## 七、2026-12-13 演示账号角色修正（doctor=DOCTOR）
+
+### 问题
+- 上一轮为“单人演示全部模块”把 `doctor` 设为 `ADMIN`，导致演示者点「医生」登录后看到收费/药房/用户/科室等管理员菜单，账号名与真实角色不一致。
+- 仅把登录页「医生」Tag 指向 `physician` 只是绕开问题，用户仍会疑惑“`doctor` 为什么不是医生”。
+
+### 修正
+- `auth.py`：`DEMO_ACCOUNTS` 中 `doctor` 改为 `DOCTOR`；`ensure_demo_user()` 不再只补空角色，而是按 D0 契约纠正已存在演示账号的角色（老库 `doctor=ADMIN` 启动即自动修正），并记录 warning 日志。
+- `seed_demo.py`：`doctor_user` 以 `DOCTOR` 创建/更新；`physician` 保留为 `DOCTOR` 兼容别名，不再作为登录页主推医生账号。
+- `LoginView.vue`：示例账号「医生」Tag 改回 `doctor`，注释明确 `admin` 才是管理员。
+- 文档同步：`docs/D0_接口契约.md`、`docs/D0_实现思路与落地清单.md`、`docs/操作说明文档.md`、`docs/需求分析.md`、`README.md`。
+
+### 数据库与验证
+- 重跑 `python -m src.backend.seed_demo`，日志确认 `doctor (ADMIN → DOCTOR)`；当前真实角色：`doctor=DOCTOR`、`physician=DOCTOR`、`technician=TECHNICIAN`、`pharmacist=PHARMACIST`、`cashier=CASHIER`、`admin=ADMIN`。
+- 重启后端后专项验证 `PASS=25 FAIL=0`：
+  - 6 个演示账号登录角色全部与账号名一致；
+  - `doctor` 可访问患者/挂号/病历/检查申请/影像检查（均 200），且仅见本人挂号（`foreign=[]`）；
+  - `doctor` 访问收费/药房/处方发药/用户/科室/系统设置均为 403 `FORBIDDEN`；
+  - `admin` 访问以上全部模块均 200。
+- 后端健康检查 `ok`，阈值仍为 `0.5101`，`data_mode=demo`。

@@ -470,15 +470,15 @@ def seed_demo() -> dict:
         admin_dept = _ensure_department(db, "医务处", "ADMIN", "ADMIN")
         db.commit()
 
-        # 2. D0 契约的 6 个演示账号；doctor / admin 均为 ADMIN，便于单人演示全部模块。
+        # 2. D0 契约的 6 个演示账号；doctor 为主医生账号（DOCTOR），physician 仅作兼容别名。
         ensure_demo_user()
         admin = _ensure_user(
             db, "admin", "ADMIN", admin_dept, "系统管理员", "管理员"
         )
         doctor_user = _ensure_user(
-            db, "doctor", "ADMIN", outpatient, "王医生", "主治医师", keep_existing_profile=True
+            db, "doctor", "DOCTOR", outpatient, "王医生", "主治医师", keep_existing_profile=True
         )
-        physician = _ensure_user(
+        _ensure_user(
             db, "physician", "DOCTOR", outpatient, "李医生", "主治医师"
         )
         technician = _ensure_user(

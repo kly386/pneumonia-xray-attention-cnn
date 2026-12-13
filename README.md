@@ -466,15 +466,15 @@ Swagger：http://127.0.0.1:18080/docs
 ### 4. 示例账号
 
 ```text
-doctor      / 123456   （DOCTOR，医生视角：个人待办、接诊、病历、开方）
-physician   / 123456   （DOCTOR）
+doctor      / 123456   （DOCTOR，医生主账号：个人待办、接诊、病历、开方）
+physician   / 123456   （DOCTOR，兼容别名，登录页不再单独展示）
 technician  / 123456   （TECHNICIAN）
 pharmacist  / 123456   （PHARMACIST）
 cashier     / 123456   （CASHIER）
 admin       / 123456   （ADMIN，管理员视角：可查看全部模块）
 ```
 
-后端首次启动时会自动创建 `doctor` 账号，其余角色账号由 `seed_demo` 创建。
+后端首次启动时会按 D0 契约自动创建全部演示账号，角色与上表一致。
 医生登录后只能看到患者、挂号和个人工作台；收费、药房、用户与科室管理由对应角色进入。
 工作台首页为 `/home`，面包屑“首页”也指向该页。
 

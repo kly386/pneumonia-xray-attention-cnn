@@ -41,9 +41,9 @@ logger = logging.getLogger(__name__)
 DEMO_USERNAME = os.getenv("DEMO_USERNAME", "doctor")
 DEMO_PASSWORD = os.getenv("DEMO_PASSWORD", "123456")
 
-# D0 契约：5 种角色共 6 个演示账号（doctor 与 admin 均为 ADMIN，便于单人演示全部模块）。
+# D0 契约：5 种角色共 6 个演示账号（doctor 为主医生账号；physician 仅作兼容别名，二者均为 DOCTOR）。
 DEMO_ACCOUNTS = (
-    ("doctor", "ADMIN"),
+    ("doctor", "DOCTOR"),
     ("physician", "DOCTOR"),
     ("technician", "TECHNICIAN"),
     ("pharmacist", "PHARMACIST"),
@@ -214,7 +214,7 @@ def ensure_demo_user() -> None:
     """首次启动时幂等创建 D0 契约的 6 个演示账号，并清理旧版预置资料。
 
     医生资料由用户自行填写，演示账号不预置任何真实医师信息。
-    已存在的账号不覆盖密码，只补齐角色；可重复执行。
+    已存在的账号不覆盖密码，但角色按 D0 契约纠正；可重复执行。
     """
 
     with SessionLocal() as db:
@@ -231,8 +231,14 @@ def ensure_demo_user() -> None:
                     if getattr(existing_user, field) == LEGACY_DEMO_PROFILE.get(field):
                         setattr(existing_user, field, None)
                         changed = True
-                # 补齐角色（老库迁移后 role 可能为空字符串）
-                if not getattr(existing_user, "role", None):
+                # 按 D0 契约纠正角色：老库迁移后 role 可能为空，或历史版本曾把 doctor 设为 ADMIN。
+                if getattr(existing_user, "role", None) != role:
+                    logger.warning(
+                        "纠正演示账号角色：%s (%s → %s)",
+                        username,
+                        existing_user.role,
+                        role,
+                    )
                     existing_user.role = role
                     changed = True
                 continue

@@ -45,9 +45,9 @@ const agreementCountdown = ref(5)
 let agreementTimer = null
 
 // 常用角色示例账号，点击即填充登录表单。
-// 注意：`doctor` 账号是 ADMIN（用于单人演示全部模块），医生的角色账号是 `physician`。
+// `doctor` 即医生账号（DOCTOR）；`admin` 才是管理员（ADMIN）。
 const demoAccounts = [
-  { label: '医生', username: 'physician' },
+  { label: '医生', username: 'doctor' },
   { label: '管理员', username: 'admin' },
   { label: '技师', username: 'technician' },
   { label: '收费员', username: 'cashier' },
