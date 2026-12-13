@@ -45,9 +45,11 @@ const agreementCountdown = ref(5)
 let agreementTimer = null
 
 // 常用角色示例账号，点击即填充登录表单。
+// 注意：`doctor` 账号是 ADMIN（用于单人演示全部模块），医生的角色账号是 `physician`。
 const demoAccounts = [
-  { label: '医生', username: 'doctor' },
+  { label: '医生', username: 'physician' },
   { label: '管理员', username: 'admin' },
+  { label: '技师', username: 'technician' },
   { label: '收费员', username: 'cashier' },
   { label: '药师', username: 'pharmacist' },
 ]
@@ -324,7 +326,7 @@ async function handleLogin() {
     userStore.setSession(data)
     localStorage.setItem(LAST_USERNAME_KEY, form.username.trim())
     ElMessage.success(
-      `欢迎回来，${data.user?.full_name || data.user?.username || '医生'}医生`,
+      `欢迎回来，${data.user?.full_name || data.user?.username || '用户'}`,
     )
     await router.replace(resolveRedirect())
   } catch (error) {

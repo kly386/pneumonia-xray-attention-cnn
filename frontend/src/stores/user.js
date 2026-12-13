@@ -24,6 +24,14 @@ function readTokenExpiry(token) {
   }
 }
 
+const ROLE_FALLBACK_LABELS = {
+  ADMIN: '管理员',
+  DOCTOR: '医生',
+  TECHNICIAN: '技师',
+  PHARMACIST: '药师',
+  CASHIER: '收费员',
+}
+
 export const useUserStore = defineStore('user', () => {
   const initialToken = sessionStorage.getItem(TOKEN_KEY) || ''
   const storedExpiry = Number(sessionStorage.getItem(EXPIRES_AT_KEY) || 0)
@@ -39,9 +47,18 @@ export const useUserStore = defineStore('user', () => {
   })
 
   const displayName = computed(
-    () => user.value?.full_name || user.value?.username || '医生',
+    () =>
+      user.value?.full_name ||
+      user.value?.username ||
+      ROLE_FALLBACK_LABELS[user.value?.role] ||
+      '用户',
   )
-  const doctorTitle = computed(() => user.value?.title || '医师账号')
+  const doctorTitle = computed(
+    () =>
+      user.value?.title ||
+      ROLE_FALLBACK_LABELS[user.value?.role] ||
+      '账号',
+  )
   const doctorAffiliation = computed(() => {
     const parts = [user.value?.department, user.value?.hospital].filter(Boolean)
     return parts.join(' · ')

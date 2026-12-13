@@ -92,6 +92,14 @@
 - **错误提示**：`http.js` 兼容顶层 `message` 与 `detail.message`，暴露 `businessCode`。
 - **演示数据**：`seed_demo.py` 与新收费规则对齐（未缴处方 `ORDERED`、已缴 `DISPENSED`，检查费账单始终生成）。
 
+### 角色菜单误显示修复（2026-12-13）
+- **根因**：登录页「医生」示例 Tag 指向 `doctor`，而 `doctor` 在契约中是 `ADMIN`（用于单人演示全院模块），所以登录后看到收费/药房/用户/科室等全部菜单是“角色正确、标签错误”。
+- **修复**：
+  - 登录页示例账号改为 `医生=physician`、`管理员=admin`、`技师=technician`、`收费员=cashier`、`药师=pharmacist`，并在代码注释与 D0 契约中注明 `doctor` 是 ADMIN。
+  - 用户卡片角色兜底文案改为按角色显示，避免 ADMIN 账号显示“医师账号”。
+  - 药师首页快捷入口补「处方发药」；技师首页补「影像检查」。
+- **验证**：`physician` 登录后 `/api/bills`、`/api/drugs`、`/api/prescriptions`、`/api/users`、`/api/departments` 均 403；`/api/studies` 200 且仅本人申请；前端构建通过。
+
 ### 验证结果
 - `python -m compileall -q src\backend src\data` 通过；`npm run build` 通过。
 - 全链路冒烟：`PASS=44 FAIL=0 OBS=1 TOTAL=45`，覆盖未缴费接诊/登记/发药均 400 `PAYMENT_REQUIRED`、旧发药接口停用、发药复用处方不新增账单、重复发药被拒、角色隔离与菜单一致性。

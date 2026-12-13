@@ -6,7 +6,9 @@ import {
   Box,
   Coin,
   Cpu,
+  DocumentChecked,
   Files,
+  FirstAidKit,
   Monitor,
   OfficeBuilding,
   User,
@@ -73,7 +75,16 @@ const quickLinks = computed(() => {
     return [{ label: '收费管理', caption: '账单与缴费流水', path: '/bills', icon: Coin }]
   }
   if (role.value === 'PHARMACIST') {
-    return [{ label: '药房管理', caption: '库存与发药', path: '/drugs', icon: Box }]
+    return [
+      { label: '处方发药', caption: '按医生处方发药', path: '/prescriptions', icon: DocumentChecked },
+      { label: '药房管理', caption: '药品目录与库存', path: '/drugs', icon: Box },
+    ]
+  }
+  if (role.value === 'TECHNICIAN') {
+    return [
+      { label: '影像检查', caption: '登记、上传与 AI 结果', path: '/studies', icon: FirstAidKit },
+      { label: 'AI 辅助筛查', caption: '影像上传与 AI 分析', path: '/workspace', icon: Monitor },
+    ]
   }
   return [
     { label: 'AI 辅助筛查', caption: '影像上传与 AI 分析', path: '/workspace', icon: Monitor },
