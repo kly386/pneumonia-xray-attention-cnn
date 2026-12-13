@@ -1,11 +1,10 @@
 <script setup>
-import { Box } from '@element-plus/icons-vue'
-
 import ResourcePage from '@/components/hospital/ResourcePage.vue'
 
 const eyebrow = 'PHARMACY'
 const title = '药房管理'
-const description = '维护药品目录与库存，发药采用原子扣减。库存不足会直接拒绝，并发放药不会产生负库存。'
+const description =
+  '维护药品目录与库存，库存不足会触发预警。发药已统一到「处方发药」页面，必须复用医生处方并在药费缴清后扣减库存。'
 const apiPath = '/drugs'
 
 const columns = [
@@ -35,32 +34,6 @@ const filters = [
   },
 ]
 
-const rowActions = [
-  {
-    label: '发药',
-    action: 'dispense',
-    icon: Box,
-    primary: true,
-    successMessage: '发药成功，库存已扣减',
-    dialogFields: [
-      { key: 'visit_id', label: '就诊 ID', type: 'number', required: true },
-      { key: 'patient_id', label: '患者 ID（可留空，由就诊自动识别）', type: 'number' },
-      { key: 'quantity', label: '发药数量', type: 'number', default: 1, required: true },
-      { key: 'usage', label: '用法用量' },
-      {
-        key: 'pay_status',
-        label: '支付状态',
-        type: 'select',
-        default: 'UNPAID',
-        options: [
-          { value: 'UNPAID', label: '未缴费' },
-          { value: 'PAID', label: '已缴费' },
-        ],
-      },
-    ],
-  },
-]
-
 const statusMap = {
   TRUE: { label: '库存偏低', class: 'is-waiting' },
   FALSE: { label: '库存充足', class: 'is-active' },
@@ -83,7 +56,6 @@ const summaryCards = [
     :columns="columns"
     :fields="fields"
     :filters="filters"
-    :row-actions="rowActions"
     :status-map="statusMap"
     summary-path="/drugs/summary"
     :summary-cards="summaryCards"

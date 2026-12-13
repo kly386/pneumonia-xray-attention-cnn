@@ -135,6 +135,10 @@ function primaryActionsFor(row) {
   return visibleActions(row).filter((action) => action.primary)
 }
 
+function isActionDisabled(action, row) {
+  return typeof action.disabledFn === 'function' && action.disabledFn(row)
+}
+
 function moreActionsFor(row) {
   const secondary = visibleActions(row)
     .filter((action) => !action.primary)
@@ -503,6 +507,8 @@ defineExpose({ refresh: () => Promise.all([loadList(), loadSummary()]) })
                 link
                 type="primary"
                 :icon="action.icon || CircleCheck"
+                :disabled="isActionDisabled(action, row)"
+                :title="isActionDisabled(action, row) ? action.disabledHint || '' : ''"
                 @click="openAction(row, action)"
               >
                 {{ action.label }}

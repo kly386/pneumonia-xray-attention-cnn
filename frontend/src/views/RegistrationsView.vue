@@ -37,6 +37,7 @@ const columns = [
   { prop: 'department_name', label: '科室', minWidth: 120 },
   { prop: 'doctor_name', label: '接诊医生', minWidth: 130 },
   { prop: 'status', label: '状态', minWidth: 110, type: 'status' },
+  { prop: 'pay_status', label: '挂号费', minWidth: 95, type: 'status' },
   { prop: 'reg_time', label: '挂号时间', minWidth: 170, type: 'datetime' },
   { prop: 'bill_id', label: '账单', minWidth: 90 },
 ]
@@ -56,6 +57,8 @@ const rowActions = [
     primary: true,
     statusField: 'status',
     onlyFor: ['WAITING'],
+    disabledFn: (row) => String(row.pay_status).toUpperCase() !== 'PAID',
+    disabledHint: '请先到收费处缴纳挂号费',
     successMessage: '接诊成功，已创建就诊记录',
   },
   {
@@ -101,6 +104,8 @@ const statusMap = {
   IN_PROGRESS: { label: '接诊中', class: 'is-active' },
   DONE: { label: '已完成', class: 'is-success' },
   CANCELLED: { label: '已取消', class: 'is-cancelled' },
+  UNPAID: { label: '未缴费', class: 'is-unpaid' },
+  PAID: { label: '已缴费', class: 'is-paid' },
 }
 
 const summaryPath = '/registrations/my-summary'

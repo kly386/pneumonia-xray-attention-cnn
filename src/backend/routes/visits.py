@@ -23,6 +23,7 @@ from src.backend.database import (
 from src.backend.hospital_common import (
     api_error,
     get_or_404,
+    require_paid_bill,
     require_roles,
     to_china_datetime,
 )
@@ -67,6 +68,7 @@ def create_visit_from_registration(
             "该挂号不能接诊（仅候诊状态可接诊）",
             {"status": registration.status},
         ) from None
+    require_paid_bill(db, "REGISTRATION", registration.id, label="挂号费")
 
     visit = db.query(Visit).filter(Visit.registration_id == registration.id).first()
     if visit is None:

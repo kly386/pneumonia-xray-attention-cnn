@@ -40,6 +40,7 @@ from src.backend.hospital_common import (
     api_error,
     get_or_404,
     next_number,
+    require_paid_bill,
     require_roles,
     to_china_datetime,
 )
@@ -324,6 +325,7 @@ def register_study(
             "仅待执行（ORDERED）的检查申请可以登记",
             {"status": order.status},
         ) from None
+    require_paid_bill(db, "EXAM", order.id, label="检查费")
 
     existing = db.query(Study).filter(Study.order_id == order.id).first()
     if existing is not None:
@@ -375,6 +377,7 @@ def upload_study_image(
             "该检查已完成影像上传，请勿重复上传",
             {"study_id": study.id},
         ) from None
+    require_paid_bill(db, "EXAM", order.id, label="检查费")
 
     # 延迟导入：复用 main.py 中 /api/predict 已有的文件校验与原图保存逻辑，
     # 避免在路由模块 import 时与 main.py 形成循环依赖。

@@ -155,6 +155,16 @@ const routes = [
         },
       },
       {
+        path: 'studies',
+        name: 'studies',
+        component: () => import('@/views/StudiesView.vue'),
+        meta: {
+          title: '影像检查',
+          group: '门诊业务',
+          roles: ['ADMIN', 'DOCTOR', 'TECHNICIAN'],
+        },
+      },
+      {
         path: 'bills',
         name: 'bills',
         component: () => import('@/views/BillsView.vue'),
@@ -170,6 +180,16 @@ const routes = [
         component: () => import('@/views/DrugsView.vue'),
         meta: {
           title: '药房管理',
+          group: '门诊业务',
+          roles: ['ADMIN', 'PHARMACIST'],
+        },
+      },
+      {
+        path: 'prescriptions',
+        name: 'prescriptions',
+        component: () => import('@/views/PrescriptionsView.vue'),
+        meta: {
+          title: '处方发药',
           group: '门诊业务',
           roles: ['ADMIN', 'PHARMACIST'],
         },

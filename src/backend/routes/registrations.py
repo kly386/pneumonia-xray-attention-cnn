@@ -77,6 +77,8 @@ def _to_dict(item: Registration, db: Session) -> dict:
         "present_illness": visit.present_illness if visit else None,
         "diagnosis": visit.diagnosis if visit else None,
         "bill_id": bill.id if bill else None,
+        "bill_amount": round(float(bill.amount), 2) if bill else None,
+        "pay_status": bill.pay_status if bill else "UNPAID",
         "created_at": to_china_datetime(item.created_at),
     }
 

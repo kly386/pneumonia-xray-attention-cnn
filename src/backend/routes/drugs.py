@@ -2,30 +2,18 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import func, text
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from src.backend.database import (
-    Bill,
-    Drug,
-    Patient,
-    Prescription,
-    Registration,
-    User,
-    Visit,
-    get_db,
-)
+from src.backend.database import Drug, Prescription, get_db
 from src.backend.hospital_common import (
     api_error,
     get_or_404,
-    normalize_enum,
     require_roles,
     to_china_datetime,
 )
-from src.backend.schemas import DrugCreate, DrugDispense, DrugUpdate
+from src.backend.schemas import DrugCreate, DrugUpdate
 
 router = APIRouter(
     prefix="/api/drugs",
@@ -34,7 +22,6 @@ router = APIRouter(
 )
 
 LOW_STOCK_THRESHOLD = 10
-PAY_STATUSES = {"UNPAID", "PAID"}
 
 
 def _to_dict(item: Drug) -> dict:
@@ -145,91 +132,15 @@ def update_drug(drug_id: int, payload: DrugUpdate, db: Session = Depends(get_db)
 
 
 @router.post("/{drug_id}/dispense")
-def dispense_drug(
-    drug_id: int,
-    payload: DrugDispense,
-    current_user: User = Depends(require_roles("ADMIN", "PHARMACIST")),
-    db: Session = Depends(get_db),
-) -> dict:
-    """发药：原子扣库存，库存不足立即拒绝，并写入处方与账单。"""
+def dispense_drug(drug_id: int) -> dict:
+    """已停用：发药必须由医生处方发起，禁止手填就诊 ID / 直接标记已缴费。"""
 
-    drug = get_or_404(db, Drug, drug_id, "药品")
-    visit = db.get(Visit, payload.visit_id)
-    if visit is None:
-        raise api_error(
-            status.HTTP_400_BAD_REQUEST,
-            "VISIT_NOT_FOUND",
-            "发药必须关联有效的就诊记录",
-            {"visit_id": payload.visit_id},
-        ) from None
-
-    pay_status = normalize_enum(payload.pay_status, PAY_STATUSES, "支付状态", "UNPAID")
-
-    result = db.execute(
-        text(
-            "UPDATE drugs SET stock = stock - :quantity "
-            "WHERE id = :drug_id AND stock >= :quantity"
-        ),
-        {"quantity": payload.quantity, "drug_id": drug_id},
-    )
-    if result.rowcount == 0:
-        db.rollback()
-        raise api_error(
-            status.HTTP_400_BAD_REQUEST,
-            "INSUFFICIENT_STOCK",
-            "药品库存不足，无法发药",
-            {"drug_id": drug_id, "requested": payload.quantity, "available": drug.stock},
-        ) from None
-
-    prescription = Prescription(
-        visit_id=visit.id,
-        doctor_id=visit.doctor_id,
-        drug_id=drug_id,
-        quantity=payload.quantity,
-        usage=payload.usage.strip() if payload.usage else None,
-        status="DISPENSED",
-        pay_status=pay_status,
-    )
-    db.add(prescription)
-    db.flush()
-
-    amount = round(float(drug.price) * payload.quantity, 2)
-    bill = Bill(
-        patient_id=None,
-        item_type="DRUG",
-        item_id=prescription.id,
-        amount=amount,
-        pay_status=pay_status,
-        paid_at=datetime.now(timezone.utc).replace(tzinfo=None) if pay_status == "PAID" else None,
-        cashier_id=current_user.id if pay_status == "PAID" else None,
-    )
-    # 账单必须绑定患者：优先使用请求中的 patient_id，其次从就诊反查挂号。
-    registration = (
-        db.get(Registration, visit.registration_id) if visit is not None else None
-    )
-    patient_id = payload.patient_id or (registration.patient_id if registration else None)
-    if patient_id is None or db.get(Patient, patient_id) is None:
-        db.rollback()
-        raise api_error(
-            status.HTTP_400_BAD_REQUEST,
-            "PATIENT_REQUIRED",
-            "发药必须提供有效患者（patient_id 或可追溯的 visit_id）",
-        ) from None
-    bill.patient_id = patient_id
-
-    db.add(bill)
-    try:
-        db.commit()
-        db.refresh(drug)
-    except Exception:
-        db.rollback()
-        raise
-    return {
-        "message": "发药成功",
-        "drug": _to_dict(drug),
-        "prescription_id": prescription.id,
-        "bill_id": bill.id,
-    }
+    raise api_error(
+        status.HTTP_400_BAD_REQUEST,
+        "DISPENSE_REQUIRES_PRESCRIPTION",
+        "请在「处方发药」页面按医生处方发药，药房不再支持直接发药",
+        {"drug_id": drug_id, "endpoint": "/api/prescriptions/{id}/dispense"},
+    ) from None
 
 
 @router.delete("/{drug_id}")

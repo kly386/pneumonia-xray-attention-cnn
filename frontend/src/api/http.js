@@ -29,11 +29,19 @@ http.interceptors.response.use(
   (response) => response,
   async (error) => {
     const status = error.response?.status
+    const responseData = error.response?.data
+    const detail = responseData?.detail
+    // 后端业务异常统一为 {detail: {code, message, details}}，兼容部分旧接口的顶层 message。
     const backendMessage =
-      typeof error.response?.data?.message === 'string'
-        ? error.response.data.message
-        : ''
+      typeof detail?.message === 'string'
+        ? detail.message
+        : typeof responseData?.message === 'string'
+          ? responseData.message
+          : typeof detail === 'string'
+            ? detail
+            : ''
 
+    error.businessCode = detail?.code || responseData?.code || ''
     let message = backendMessage
 
     if (!message && error.code === 'ECONNABORTED') {

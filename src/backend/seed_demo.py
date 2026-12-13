@@ -159,6 +159,15 @@ def _ensure_bill(
         )
         db.add(item)
         db.flush()
+    else:
+        item.patient_id = patient_id
+        item.amount = amount
+        # 缴费状态单向流转：示例数据只补缴，不把已缴费账单回退为未缴费。
+        if pay_status == "PAID" and item.pay_status != "PAID":
+            item.pay_status = "PAID"
+            item.paid_at = _utc_now_naive()
+            if cashier is not None:
+                item.cashier_id = cashier.id
     return item
 
 
@@ -186,29 +195,22 @@ def _ensure_registration(
         )
         db.add(item)
         db.flush()
-
-        bill = Bill(
-            patient_id=patient.id,
-            item_type="REGISTRATION",
-            item_id=item.id,
-            amount=REGISTRATION_FEE,
-            pay_status="PAID" if bill_paid else "UNPAID",
-            paid_at=_utc_now_naive() if bill_paid else None,
-            cashier_id=cashier.id if bill_paid else None,
-        )
-        db.add(bill)
     else:
         item.patient_id = patient.id
         item.doctor_id = doctor.id
         item.department_id = department.id
         item.status = status
-        bill = (
-            db.query(Bill)
-            .filter(Bill.item_type == "REGISTRATION", Bill.item_id == item.id)
-            .first()
-        )
-        if bill:
-            bill.patient_id = patient.id
+
+    # 先缴费后接诊：IN_PROGRESS / DONE 的演示挂号费必须已缴。
+    _ensure_bill(
+        db,
+        patient.id,
+        "REGISTRATION",
+        item.id,
+        REGISTRATION_FEE,
+        "PAID" if bill_paid else "UNPAID",
+        cashier if bill_paid else None,
+    )
     return item
 
 
@@ -262,16 +264,6 @@ def _ensure_exam_order(
         )
         db.add(item)
         db.flush()
-        if pay_status == "PAID":
-            _ensure_bill(
-                db,
-                patient.id,
-                "EXAM",
-                item.id,
-                EXAM_FEE,
-                "PAID",
-                cashier,
-            )
     else:
         item.visit_id = visit.id
         item.exam_type = exam_type
@@ -279,6 +271,17 @@ def _ensure_exam_order(
         item.doctor_id = doctor.id
         item.status = status
         item.pay_status = pay_status
+
+    # 无论是否已缴费都生成检查费账单：未缴费账单用于展示收费前置拦截。
+    _ensure_bill(
+        db,
+        patient.id,
+        "EXAM",
+        item.id,
+        EXAM_FEE,
+        "PAID" if pay_status == "PAID" else "UNPAID",
+        cashier if pay_status == "PAID" else None,
+    )
     return item
 
 
@@ -407,6 +410,17 @@ def _ensure_prescription(
     )
     if existing is not None:
         existing.doctor_id = doctor.id
+        existing.pay_status = pay_status
+        existing.status = "DISPENSED" if pay_status == "PAID" else "ORDERED"
+        _ensure_bill(
+            db,
+            patient.id,
+            "DRUG",
+            existing.id,
+            round(float(drug.price) * quantity, 2),
+            pay_status,
+            cashier if pay_status == "PAID" else None,
+        )
         return existing
 
     item = Prescription(
@@ -415,13 +429,15 @@ def _ensure_prescription(
         drug_id=drug.id,
         quantity=quantity,
         usage="示例用药，非真实处方",
-        status="DISPENSED",
+        status="DISPENSED" if pay_status == "PAID" else "ORDERED",
         pay_status=pay_status,
     )
     db.add(item)
     db.flush()
 
-    drug.stock -= quantity
+    # 仅新处方扣库存；已缴费示例处方视为已完成发药。
+    if pay_status == "PAID":
+        drug.stock -= quantity
     _ensure_bill(
         db,
         patient.id,
@@ -503,10 +519,10 @@ def seed_demo() -> dict:
             (1, "WAITING", 5, False),
             (2, "WAITING", 12, True),
             (3, "IN_PROGRESS", 25, True),
-            (4, "IN_PROGRESS", 31, False),
+            (4, "IN_PROGRESS", 31, True),
             (5, "DONE", 75, True),
             (6, "DONE", 96, True),
-            (7, "DONE", 140, False),
+            (7, "DONE", 140, True),
             (8, "DONE", 180, True),
             (9, "CANCELLED", 210, True),
             (10, "DONE", 260, True),

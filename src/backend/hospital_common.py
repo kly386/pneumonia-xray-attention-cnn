@@ -18,7 +18,7 @@ if str(_PROJECT_ROOT) not in sys.path:
 
 # D0 契约：角色守卫由 auth.py 统一提供，这里只做转发导出，避免各模块重复实现。
 from src.backend.auth import require_roles  # noqa: F401
-from src.backend.database import User
+from src.backend.database import Bill, User
 
 _ROLE_RANK = {
     "ADMIN": 4,
@@ -47,6 +47,39 @@ def api_error(
             "details": details,
         },
     )
+
+
+def require_paid_bill(
+    db,
+    item_type: str,
+    item_id: int,
+    *,
+    label: str,
+) -> None:
+    """校验业务单据已缴费，未缴费时统一返回 PAYMENT_REQUIRED。
+
+    收费前置规则（2026-12 组内拍板）：
+        挂号费 → 接诊前必须已缴；
+        检查费 → 影像登记 / 上传前必须已缴；
+        药费   → 发药前必须已缴。
+    """
+
+    paid = (
+        db.query(Bill.id)
+        .filter(
+            func.upper(Bill.item_type) == item_type.upper(),
+            Bill.item_id == item_id,
+            func.upper(Bill.pay_status) == "PAID",
+        )
+        .first()
+    )
+    if paid is None:
+        raise api_error(
+            status.HTTP_400_BAD_REQUEST,
+            "PAYMENT_REQUIRED",
+            f"{label}尚未缴费，请先到收费处完成缴费",
+            {"item_type": item_type, "item_id": item_id},
+        )
 
 
 def to_china_datetime(value: Optional[datetime]):

@@ -78,3 +78,26 @@
 - **合规要先行。** 已经先写好《数据合规说明》，把数据来源、去标识化、科研用途这些都讲清楚，避免踩到方案书里提到的合规红线。
 
 **明天首要任务：先发数据交接消息，再着手写《需求分析.md》和《API接口文档》。**
+
+---
+
+## 六、2026-12-13 智慧医院模块集成收口
+
+### 本轮完成
+- **收费前置（先缴费后业务）**：新增 `hospital_common.require_paid_bill()`；接诊校验挂号费、影像登记/上传校验检查费、发药校验药费，未缴统一返回 `400 PAYMENT_REQUIRED`。
+- **处方发药主线**：新增 `src/backend/routes/prescriptions.py`（待发药列表、处方详情、按处方发药）；发药复用医生处方与原药费账单，原子扣库存，禁止重复发药；旧 `POST /api/drugs/{id}/dispense` 保留但停用，返回 `DISPENSE_REQUIRES_PRESCRIPTION`。
+- **前端补齐**：新建 `StudiesView.vue`（技师登记/上传、医生查看 AI 结果与热力图）与 `PrescriptionsView.vue`（默认待发药、药费未缴禁用发药）；`DrugsView.vue` 移除手填就诊 ID 与支付状态弹窗；挂号/病历页显示缴费状态并禁用未缴费接诊。
+- **菜单一致性**：`settings.py` 的 `ROLE_MATRIX` 改为与实际页面一致；「处方管理」不单列页面，避免承诺不存在页面。
+- **错误提示**：`http.js` 兼容顶层 `message` 与 `detail.message`，暴露 `businessCode`。
+- **演示数据**：`seed_demo.py` 与新收费规则对齐（未缴处方 `ORDERED`、已缴 `DISPENSED`，检查费账单始终生成）。
+
+### 验证结果
+- `python -m compileall -q src\backend src\data` 通过；`npm run build` 通过。
+- 全链路冒烟：`PASS=44 FAIL=0 OBS=1 TOTAL=45`，覆盖未缴费接诊/登记/发药均 400 `PAYMENT_REQUIRED`、旧发药接口停用、发药复用处方不新增账单、重复发药被拒、角色隔离与菜单一致性。
+- 后端 `127.0.0.1:18080` 健康检查 `ok`，阈值 `0.5101`，`data_mode=demo`。
+
+### 待跟进
+- 伍梦圆交付 `lab_results` / `reports` / `stats` 及前端页面。
+- 正式 FP32 ONNX 交付件入库。
+- 下游医生/药师是否“缴费后才可见数据”口径待拍板（当前仅限制业务动作）。
+- 《项目总结报告》与答辩 PPT。

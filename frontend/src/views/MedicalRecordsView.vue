@@ -371,9 +371,21 @@ onMounted(async () => {
           </header>
 
           <div class="editor-actions">
-            <el-button v-if="detail.status === 'WAITING'" type="primary" @click="checkIn">
+            <el-button
+              v-if="detail.status === 'WAITING'"
+              type="primary"
+              :disabled="String(detail.pay_status).toUpperCase() !== 'PAID'"
+              @click="checkIn"
+            >
               接诊并开始书写
             </el-button>
+            <el-tag
+              v-if="detail.status === 'WAITING' && String(detail.pay_status).toUpperCase() !== 'PAID'"
+              type="warning"
+              effect="plain"
+            >
+              请先到收费处缴纳挂号费
+            </el-tag>
             <el-button v-if="canWrite" type="primary" :loading="savingRecord" @click="saveRecord">
               保存病历
             </el-button>
