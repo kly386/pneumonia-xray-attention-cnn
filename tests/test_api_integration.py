@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import os
 import re
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -144,7 +145,16 @@ class BackendServer:
         if self.log_handle is not None:
             self.log_handle.close()
         self._cleanup_uploads()
-        self.temp_dir.cleanup()
+        # Windows 上 SQLite 句柄可能在进程退出后短暂占用，重试后再兜底清理
+        for attempt in range(5):
+            try:
+                self.temp_dir.cleanup()
+                break
+            except PermissionError:
+                if attempt == 4:
+                    shutil.rmtree(self.temp_dir.name, ignore_errors=True)
+                else:
+                    time.sleep(0.4)
 
     def _cleanup_uploads(self) -> None:
         for directory, before in self.upload_snapshot.items():
