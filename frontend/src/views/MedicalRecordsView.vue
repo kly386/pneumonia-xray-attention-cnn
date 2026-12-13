@@ -1,12 +1,15 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
 import http from '@/api/http'
+import { onPageTourRequest, startPageTour, startPageTourOnce } from '@/composables/usePageTour'
+import { useTheme } from '@/composables/useTheme'
 
 const route = useRoute()
 const router = useRouter()
+const { isDark } = useTheme()
 
 const statusOptions = [
   { value: 'WAITING', label: '候诊' },
@@ -267,6 +270,53 @@ watch(
   },
 )
 
+const RECORDS_TOUR_STEPS = [
+  {
+    element: '#tour-records-toolbar',
+    popover: {
+      title: '检索病历待办',
+      description: '按患者姓名、注册号或挂号状态筛选待办记录。',
+    },
+  },
+  {
+    element: '#tour-records-list',
+    popover: {
+      title: '病历待办列表',
+      description: '点击任意一条挂号记录，右侧会加载患者信息与病历详情。',
+    },
+  },
+  {
+    element: '#tour-records-editor',
+    popover: {
+      title: '病历工作区',
+      description: '在这里接诊、保存病历、完成就诊，并查看 AI 筛查参考。',
+    },
+  },
+  {
+    element: '#tour-records-ai',
+    popover: {
+      title: 'AI 筛查参考',
+      description: '展示该患者最近的 AI 筛查结果，仅供医生综合判断时参考。',
+    },
+  },
+  {
+    element: '#tour-records-exam',
+    popover: {
+      title: '开具检查申请',
+      description: '选择影像或检验项目，提交后会自动生成检查费账单。',
+    },
+  },
+  {
+    element: '#tour-records-prescription',
+    popover: {
+      title: '诊断开方',
+      description: '填写药品与用法后开具处方，药房将在药费缴清后发药。',
+    },
+  },
+]
+
+let removeTourListener = null
+
 onMounted(async () => {
   await loadList()
   const id = Number(route.query.registrationId)
@@ -274,12 +324,30 @@ onMounted(async () => {
     currentId.value = id
     await loadDetail(id)
   }
+
+  startPageTourOnce({
+    storageKey: 'hasSeenTour_records',
+    isDark: isDark.value,
+    delay: 900,
+    steps: RECORDS_TOUR_STEPS,
+  })
+  removeTourListener = onPageTourRequest(() => {
+    startPageTour({
+      storageKey: 'hasSeenTour_records',
+      isDark: isDark.value,
+      steps: RECORDS_TOUR_STEPS,
+    })
+  }, '/records')
+})
+
+onBeforeUnmount(() => {
+  removeTourListener?.()
 })
 </script>
 
 <template>
   <div class="records-page page-shell">
-    <section class="records-toolbar glass-panel">
+    <section id="tour-records-toolbar" class="records-toolbar glass-panel">
       <el-input
         v-model="keyword"
         class="records-search"
@@ -305,7 +373,7 @@ onMounted(async () => {
     </section>
 
     <div class="records-layout">
-      <section class="records-list glass-panel">
+      <section id="tour-records-list" class="records-list glass-panel">
         <header class="panel-heading">
           <div>
             <strong>病历待办</strong>
@@ -357,7 +425,7 @@ onMounted(async () => {
         </div>
       </section>
 
-      <section v-loading="detailLoading" class="records-editor glass-panel">
+      <section id="tour-records-editor" v-loading="detailLoading" class="records-editor glass-panel">
         <template v-if="detail.id">
           <header class="editor-heading">
             <div>
@@ -405,7 +473,7 @@ onMounted(async () => {
             <div><small>就诊记录</small><span>{{ detail.visit_id ? `#${detail.visit_id}` : '尚未接诊' }}</span></div>
           </div>
 
-          <section class="editor-section">
+          <section id="tour-records-ai" class="editor-section">
             <div class="section-heading">AI 辅助筛查参考</div>
             <el-table :data="aiRecords" size="small" stripe empty-text="暂无关联 AI 筛查记录">
               <el-table-column prop="filename" label="影像文件" min-width="140" />
@@ -457,7 +525,7 @@ onMounted(async () => {
             </el-form>
           </section>
 
-          <section class="editor-section">
+          <section id="tour-records-exam" class="editor-section">
             <div class="section-heading">开检查申请</div>
             <div class="prescription-grid">
               <label>
@@ -497,7 +565,7 @@ onMounted(async () => {
             </p>
           </section>
 
-          <section class="editor-section">
+          <section id="tour-records-prescription" class="editor-section">
             <div class="section-heading">诊断开方</div>
             <div class="prescription-grid">
               <label>

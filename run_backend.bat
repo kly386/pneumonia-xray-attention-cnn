@@ -1,12 +1,12 @@
 @echo off
 cd /d "%~dp0"
 
-set "PY=.backend-venv\Scripts\python.exe"
+set "PY=.venv\Scripts\python.exe"
+if not exist "%PY%" set "PY=.backend-venv\Scripts\python.exe"
 if not exist "%PY%" set "PY=.backend-venv\python.exe"
 if not exist "%PY%" (
-  echo [ERROR] Python environment not found under .backend-venv
-  echo Expected: .backend-venv\Scripts\python.exe
-  echo Create the backend virtual environment and install requirements.txt first.
+  echo [ERROR] Python environment not found. Create .venv or .backend-venv first.
+  echo Expected: .venv\Scripts\python.exe or .backend-venv\Scripts\python.exe
   pause
   exit /b 1
 )

@@ -146,6 +146,7 @@ def _to_study_dict(study: Study, db: Session) -> dict:
             "label": record.prediction,
             "confidence": round(float(record.confidence), 6),
             "prob_pneumonia": round(float(record.prob_pneumonia), 6),
+            "threshold": PNEUMONIA_THRESHOLD,
             "heatmap_url": record.heatmap_url or "",
             "original_url": record.original_url or "",
             "created_at": to_china_datetime(record.created_at),

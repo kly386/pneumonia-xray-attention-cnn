@@ -1,17 +1,28 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import {
+  Avatar,
+  Box,
   CircleCheck,
+  Coin,
   Delete,
+  DocumentChecked,
   EditPen,
+  Files,
   MoreFilled,
+  OfficeBuilding,
   Plus,
   Refresh,
   Search,
+  Tickets,
+  User,
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import http from '@/api/http'
+import { onPageTourRequest, startPageTour, startPageTourOnce } from '@/composables/usePageTour'
+import { useTheme } from '@/composables/useTheme'
 
 const props = defineProps({
   eyebrow: { type: String, required: true },
@@ -31,6 +42,22 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['row-action'])
+
+const route = useRoute()
+const { isDark } = useTheme()
+
+const MODULE_ICONS = {
+  '/patients': User,
+  '/registrations': Files,
+  '/exam-orders': Tickets,
+  '/bills': Coin,
+  '/drugs': Box,
+  '/prescriptions': DocumentChecked,
+  '/users': Avatar,
+  '/departments': OfficeBuilding,
+}
+
+const moduleIcon = computed(() => MODULE_ICONS[props.apiPath] || Files)
 
 function matchesStatus(action, statusValue) {
   if (!action.onlyFor) return true
@@ -394,10 +421,83 @@ async function executeAction() {
 }
 
 const hasSummary = computed(() => props.summaryCards.length > 0)
+const tourStorageKey = computed(
+  () => `hasSeenTour_resource_${props.apiPath.replace(/[^a-z0-9]+/gi, '_')}`,
+)
+
+function buildTourSteps() {
+  const steps = [
+    {
+      element: '#tour-resource-hero',
+      popover: {
+        title: `${props.title} · 模块导览`,
+        description:
+          props.description || `这里是${props.title}模块，先了解页面用途，再开始查询或维护数据。`,
+      },
+    },
+  ]
+
+  if (hasSummary.value) {
+    steps.push({
+      element: '#tour-resource-kpis',
+      popover: {
+        title: '关键指标',
+        description: '顶部卡片汇总当前模块的核心数量与金额，刷新后会同步更新。',
+      },
+    })
+  }
+
+  steps.push(
+    {
+      element: '#tour-resource-toolbar',
+      popover: {
+        title: '搜索与筛选',
+        description: '输入关键词或选择筛选项，点击“查询”即可缩小数据范围。',
+      },
+    },
+    {
+      element: '#tour-resource-table',
+      popover: {
+        title: '数据列表与操作',
+        description: '主操作在行内直接展示，编辑、删除等更多操作收在“更多”菜单中。',
+      },
+    },
+    {
+      element: '#tour-resource-pagination',
+      popover: {
+        title: '分页浏览',
+        description: '切换页码或每页条数，浏览更早的数据记录。',
+      },
+    },
+  )
+
+  return steps
+}
+
+function startTour() {
+  startPageTour({
+    storageKey: tourStorageKey.value,
+    isDark: isDark.value,
+    steps: buildTourSteps(),
+  })
+}
+
+let removeTourListener = null
 
 onMounted(() => {
   loadList()
   loadSummary()
+  startPageTourOnce({
+    storageKey: tourStorageKey.value,
+    isDark: isDark.value,
+    delay: 800,
+    steps: buildTourSteps(),
+  })
+  removeTourListener = onPageTourRequest(startTour, route.path)
+})
+
+onBeforeUnmount(() => {
+  removeTourListener?.()
 })
 
 defineExpose({ refresh: () => Promise.all([loadList(), loadSummary()]) })
@@ -405,8 +505,18 @@ defineExpose({ refresh: () => Promise.all([loadList(), loadSummary()]) })
 
 <template>
   <main class="resource-page page-shell">
-    <!-- 页面标题由 AppLayout 的全局面包屑承担，这里只保留操作按钮。 -->
-    <header class="resource-hero">
+    <header id="tour-resource-hero" class="resource-hero">
+      <div class="resource-hero__identity">
+        <span class="resource-hero__icon" aria-hidden="true">
+          <el-icon><component :is="moduleIcon" /></el-icon>
+        </span>
+        <div class="resource-hero__copy">
+          <span class="resource-hero__eyebrow">{{ eyebrow }}</span>
+          <strong class="resource-hero__title">{{ title }}</strong>
+          <p v-if="description" class="resource-hero__description">{{ description }}</p>
+        </div>
+      </div>
+
       <div class="resource-hero__actions">
         <el-button :icon="Refresh" plain @click="loadList(); loadSummary()">刷新</el-button>
         <el-button v-if="fields.length" type="primary" :icon="Plus" @click="openCreate">
@@ -415,7 +525,7 @@ defineExpose({ refresh: () => Promise.all([loadList(), loadSummary()]) })
       </div>
     </header>
 
-    <section v-if="hasSummary" class="resource-kpis">
+    <section v-if="hasSummary" id="tour-resource-kpis" class="resource-kpis">
       <div v-for="card in summaryCards" :key="card.key" class="kpi-card glass-panel">
         <span class="kpi-card__label">{{ card.label }}</span>
         <strong class="kpi-card__value" :class="card.tone">{{ summaryValue(card) }}</strong>
@@ -424,7 +534,7 @@ defineExpose({ refresh: () => Promise.all([loadList(), loadSummary()]) })
     </section>
 
     <section class="resource-card glass-panel">
-      <div class="resource-toolbar">
+      <div id="tour-resource-toolbar" class="resource-toolbar">
         <el-input
           v-model="keyword"
           class="resource-search"
@@ -465,6 +575,7 @@ defineExpose({ refresh: () => Promise.all([loadList(), loadSummary()]) })
       />
 
       <el-table
+        id="tour-resource-table"
         v-loading="loading"
         :data="items"
         class="resource-table"
@@ -539,7 +650,7 @@ defineExpose({ refresh: () => Promise.all([loadList(), loadSummary()]) })
         </el-table-column>
       </el-table>
 
-      <div class="resource-pagination">
+      <div id="tour-resource-pagination" class="resource-pagination">
         <el-pagination
           v-model:current-page="page"
           v-model:page-size="pageSize"
@@ -644,6 +755,7 @@ defineExpose({ refresh: () => Promise.all([loadList(), loadSummary()]) })
 
 <style scoped>
 .resource-page {
+  --module-accent: var(--brand);
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -651,15 +763,73 @@ defineExpose({ refresh: () => Promise.all([loadList(), loadSummary()]) })
 
 .resource-hero {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 24px;
+  padding: 16px 20px;
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--module-accent) 8%, transparent),
+    transparent 58%
+  );
+  border: 1px solid color-mix(in srgb, var(--module-accent) 22%, var(--border-color));
+  border-left: 4px solid var(--module-accent);
+  border-radius: var(--radius-lg);
+}
+
+.resource-hero__identity {
+  display: flex;
+  flex: 1;
+  gap: 14px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.resource-hero__icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  color: var(--module-accent);
+  font-size: 20px;
+  background: color-mix(in srgb, var(--module-accent) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--module-accent) 26%, transparent);
+  border-radius: 12px;
+  place-items: center;
+}
+
+.resource-hero__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.resource-hero__eyebrow {
+  color: var(--module-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.resource-hero__title {
+  color: var(--text-primary);
+  font-size: 20px;
+  line-height: 1.35;
+}
+
+.resource-hero__description {
+  max-width: 820px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.65;
 }
 
 .resource-hero__actions {
   display: flex;
+  flex: 0 0 auto;
   gap: 10px;
-  flex-shrink: 0;
 }
 
 .resource-kpis {
@@ -673,6 +843,7 @@ defineExpose({ refresh: () => Promise.all([loadList(), loadSummary()]) })
   flex-direction: column;
   gap: 6px;
   padding: 18px 20px;
+  border-top: 2px solid color-mix(in srgb, var(--module-accent) 46%, transparent);
 }
 
 .kpi-card__label {
@@ -706,6 +877,7 @@ defineExpose({ refresh: () => Promise.all([loadList(), loadSummary()]) })
 
 .resource-card {
   padding: 20px;
+  border-top: 2px solid color-mix(in srgb, var(--module-accent) 34%, transparent);
 }
 
 .resource-toolbar {
@@ -731,6 +903,10 @@ defineExpose({ refresh: () => Promise.all([loadList(), loadSummary()]) })
   width: 100%;
   border-radius: var(--radius-md);
   overflow: hidden;
+}
+
+.resource-table :deep(.el-table__header-wrapper th.el-table__cell) {
+  background: color-mix(in srgb, var(--module-accent) 6%, transparent);
 }
 
 .resource-table :deep(.operation-column .cell) {
@@ -807,6 +983,11 @@ defineExpose({ refresh: () => Promise.all([loadList(), loadSummary()]) })
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
+}
+
+.resource-pagination :deep(.el-pager li.is-active) {
+  background-color: var(--module-accent);
+  border-color: var(--module-accent);
 }
 
 @media (max-width: 900px) {

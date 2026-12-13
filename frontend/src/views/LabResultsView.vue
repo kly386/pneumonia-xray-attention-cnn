@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import {
   EditPen,
   Plus,
@@ -9,9 +9,12 @@ import {
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import http from '@/api/http'
+import { onPageTourRequest, startPageTour, startPageTourOnce } from '@/composables/usePageTour'
+import { useTheme } from '@/composables/useTheme'
 import { useUserStore } from '@/stores/user'
 
 const userStore = useUserStore()
+const { isDark } = useTheme()
 const canWrite = computed(() =>
   ['ADMIN', 'TECHNICIAN'].includes(userStore.role),
 )
@@ -249,12 +252,64 @@ function canModify(row) {
   return canWrite.value && row.report_status !== 'PUBLISHED'
 }
 
-onMounted(refreshAll)
+const LAB_TOUR_STEPS = [
+  {
+    element: '#tour-lab-hero',
+    popover: {
+      title: '检验检查',
+      description: '医生开单并完成缴费后，技师在这里录入检验结果。',
+    },
+  },
+  {
+    element: '#tour-lab-kpis',
+    popover: {
+      title: '检验待办',
+      description: '快速查看待录入申请、已录入结果和当前账号权限。',
+    },
+  },
+  {
+    element: '#tour-lab-tabs',
+    popover: {
+      title: '待录入 / 已录入',
+      description: '两个页签分别处理检验结果录入与历史结果查询。',
+    },
+  },
+  {
+    element: '#tour-lab-pending',
+    popover: {
+      title: '录入检验结果',
+      description: '缴费后点击录入结果，系统会自动生成检验报告草稿。',
+    },
+  },
+]
+
+let removeTourListener = null
+
+onMounted(() => {
+  refreshAll()
+  startPageTourOnce({
+    storageKey: 'hasSeenTour_lab_results',
+    isDark: isDark.value,
+    delay: 700,
+    steps: LAB_TOUR_STEPS,
+  })
+  removeTourListener = onPageTourRequest(() => {
+    startPageTour({
+      storageKey: 'hasSeenTour_lab_results',
+      isDark: isDark.value,
+      steps: LAB_TOUR_STEPS,
+    })
+  }, '/lab-results')
+})
+
+onBeforeUnmount(() => {
+  removeTourListener?.()
+})
 </script>
 
 <template>
   <main class="lab-page page-shell">
-    <header class="lab-heading">
+    <header id="tour-lab-hero" class="lab-heading">
       <div>
         <p class="page-eyebrow">LABORATORY</p>
         <h1 class="page-title">检验检查</h1>
@@ -267,7 +322,7 @@ onMounted(refreshAll)
       </el-button>
     </header>
 
-    <section class="lab-kpis">
+    <section id="tour-lab-kpis" class="lab-kpis">
       <article class="kpi-card glass-panel">
         <span class="kpi-card__label">待录入申请</span>
         <strong class="kpi-card__value is-warning">{{ summary.pending_orders }}</strong>
@@ -285,9 +340,9 @@ onMounted(refreshAll)
       </article>
     </section>
 
-    <el-tabs v-model="activeTab" class="lab-tabs" @tab-change="refreshAll">
+    <el-tabs id="tour-lab-tabs" v-model="activeTab" class="lab-tabs" @tab-change="refreshAll">
       <el-tab-pane label="待录入申请" name="pending">
-        <section class="lab-card glass-panel">
+        <section id="tour-lab-pending" class="lab-card glass-panel">
           <div class="lab-toolbar">
             <el-input
               v-model="pendingKeyword"

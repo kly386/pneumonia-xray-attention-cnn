@@ -1,12 +1,15 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Refresh, Search, UploadFilled, View } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 
 import http from '@/api/http'
+import { onPageTourRequest, startPageTour, startPageTourOnce } from '@/composables/usePageTour'
+import { useTheme } from '@/composables/useTheme'
 import { useUserStore } from '@/stores/user'
 
 const userStore = useUserStore()
+const { isDark } = useTheme()
 const canWrite = computed(() => ['ADMIN', 'TECHNICIAN'].includes(userStore.role))
 
 const activeTab = ref('pending')
@@ -228,15 +231,65 @@ function viewResult(row) {
   resultVisible.value = true
 }
 
+const STUDIES_TOUR_STEPS = [
+  {
+    element: '#tour-studies-hero',
+    popover: {
+      title: '影像检查工作台',
+      description: '这里汇总待登记的影像申请和已完成检查，检查费缴清后才能登记与上传。',
+    },
+  },
+  {
+    element: '#tour-studies-tabs',
+    popover: {
+      title: '待登记 / 检查记录',
+      description: '两个页签分别处理待登记申请和已完成检查记录。',
+    },
+  },
+  {
+    element: '#tour-studies-pending',
+    popover: {
+      title: '待登记申请',
+      description: '技师可在此登记检查并上传胸片；医生账号为只读，仅查看结果。',
+    },
+  },
+  {
+    element: '#tour-studies-pending-table',
+    popover: {
+      title: '检查列表',
+      description: '登记后检查进入记录页签，上传胸片会自动回填 AI 结果与热力图。',
+    },
+  },
+]
+
+let removeTourListener = null
+
 onMounted(() => {
   loadPending()
   loadStudies()
+  startPageTourOnce({
+    storageKey: 'hasSeenTour_studies',
+    isDark: isDark.value,
+    delay: 800,
+    steps: STUDIES_TOUR_STEPS,
+  })
+  removeTourListener = onPageTourRequest(() => {
+    startPageTour({
+      storageKey: 'hasSeenTour_studies',
+      isDark: isDark.value,
+      steps: STUDIES_TOUR_STEPS,
+    })
+  }, '/studies')
+})
+
+onBeforeUnmount(() => {
+  removeTourListener?.()
 })
 </script>
 
 <template>
   <main class="studies-page page-shell">
-    <header class="studies-hero">
+    <header id="tour-studies-hero" class="studies-hero">
       <div>
         <p class="studies-eyebrow">RADIOLOGY WORKFLOW</p>
         <h1>影像检查</h1>
@@ -247,10 +300,10 @@ onMounted(() => {
       <el-button :icon="Refresh" plain @click="loadPending(); loadStudies()">刷新</el-button>
     </header>
 
-    <section class="studies-card glass-panel">
+    <section id="tour-studies-tabs" class="studies-card glass-panel">
       <el-tabs v-model="activeTab">
         <el-tab-pane :label="`待登记申请（${pendingTotal}）`" name="pending">
-          <div class="studies-toolbar">
+          <div id="tour-studies-pending" class="studies-toolbar">
             <el-input
               v-model="pendingKeyword"
               class="studies-search"
@@ -274,6 +327,7 @@ onMounted(() => {
           />
 
           <el-table
+            id="tour-studies-pending-table"
             v-loading="pendingLoading"
             :data="pendingItems"
             stripe

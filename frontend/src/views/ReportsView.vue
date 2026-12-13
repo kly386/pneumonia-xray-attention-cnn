@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import {
   CircleCheck,
   EditPen,
@@ -10,9 +10,12 @@ import {
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import http from '@/api/http'
+import { onPageTourRequest, startPageTour, startPageTourOnce } from '@/composables/usePageTour'
+import { useTheme } from '@/composables/useTheme'
 import { useUserStore } from '@/stores/user'
 
 const userStore = useUserStore()
+const { isDark } = useTheme()
 const canReview = computed(() =>
   ['ADMIN', 'DOCTOR'].includes(userStore.role),
 )
@@ -227,12 +230,64 @@ async function submitPublish() {
   }
 }
 
-onMounted(refreshAll)
+const REPORTS_TOUR_STEPS = [
+  {
+    element: '#tour-reports-hero',
+    popover: {
+      title: '报告中心',
+      description: '集中查看影像与检验报告，医生可复核 AI 结果并发布报告。',
+    },
+  },
+  {
+    element: '#tour-reports-kpis',
+    popover: {
+      title: '报告概况',
+      description: '查看报告总量、待审核草稿、已发布数量与 AI 采纳率。',
+    },
+  },
+  {
+    element: '#tour-reports-filters',
+    popover: {
+      title: '筛选报告',
+      description: '按报告号、患者、状态和检查类型快速定位报告。',
+    },
+  },
+  {
+    element: '#tour-reports-table',
+    popover: {
+      title: '报告列表',
+      description: '查看报告详情；医生与管理员可在草稿阶段编辑并发布。',
+    },
+  },
+]
+
+let removeTourListener = null
+
+onMounted(() => {
+  refreshAll()
+  startPageTourOnce({
+    storageKey: 'hasSeenTour_reports',
+    isDark: isDark.value,
+    delay: 700,
+    steps: REPORTS_TOUR_STEPS,
+  })
+  removeTourListener = onPageTourRequest(() => {
+    startPageTour({
+      storageKey: 'hasSeenTour_reports',
+      isDark: isDark.value,
+      steps: REPORTS_TOUR_STEPS,
+    })
+  }, '/reports')
+})
+
+onBeforeUnmount(() => {
+  removeTourListener?.()
+})
 </script>
 
 <template>
   <main class="reports-page page-shell">
-    <header class="reports-heading">
+    <header id="tour-reports-hero" class="reports-heading">
       <div>
         <p class="page-eyebrow">REPORT CENTER</p>
         <h1 class="page-title">报告中心</h1>
@@ -245,7 +300,7 @@ onMounted(refreshAll)
       </el-button>
     </header>
 
-    <section class="reports-kpis">
+    <section id="tour-reports-kpis" class="reports-kpis">
       <article class="kpi-card glass-panel">
         <span class="kpi-card__label">报告总数</span>
         <strong class="kpi-card__value">{{ summary.total }}</strong>
@@ -273,7 +328,7 @@ onMounted(refreshAll)
     </section>
 
     <section class="reports-card glass-panel">
-      <div class="reports-toolbar">
+      <div id="tour-reports-filters" class="reports-toolbar">
         <el-input
           v-model="keyword"
           class="reports-search"
@@ -306,6 +361,7 @@ onMounted(refreshAll)
       </div>
 
       <el-table
+        id="tour-reports-table"
         v-loading="loading"
         :data="items"
         class="reports-table"

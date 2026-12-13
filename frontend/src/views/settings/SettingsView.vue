@@ -1,9 +1,13 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { Connection, Grid, Lock } from '@element-plus/icons-vue'
 
 import http from '@/api/http'
 import AppDisclaimer from '@/components/AppDisclaimer.vue'
+import { onPageTourRequest, startPageTour, startPageTourOnce } from '@/composables/usePageTour'
+import { useTheme } from '@/composables/useTheme'
+
+const { isDark } = useTheme()
 
 const roles = ref([])
 const dictionaries = ref({})
@@ -17,6 +21,39 @@ const dictionaryGroups = [
   { key: 'exam_order_statuses', label: '检查申请状态', icon: Connection },
   { key: 'pay_statuses', label: '缴费状态', icon: Connection },
 ]
+
+const SETTINGS_TOUR_STEPS = [
+  {
+    element: '#tour-settings-hero',
+    popover: {
+      title: '系统设置',
+      description: '系统设置只读展示角色权限矩阵与基础字典，不在此处修改业务数据。',
+    },
+  },
+  {
+    element: '#tour-settings-roles',
+    popover: {
+      title: '角色权限矩阵',
+      description: '查看每种角色可见的菜单范围，实际访问还会由后端接口权限二次校验。',
+    },
+  },
+  {
+    element: '#tour-settings-dicts',
+    popover: {
+      title: '基础字典',
+      description: '这里汇总角色、科室类型、挂号与检查状态等枚举值。',
+    },
+  },
+  {
+    element: '#tour-settings-disclaimer',
+    popover: {
+      title: '免责声明',
+      description: '系统仅用于课程示例与科研参考，不能替代执业医师的临床判断。',
+    },
+  },
+]
+
+let removeTourListener = null
 
 onMounted(async () => {
   loading.value = true
@@ -33,12 +70,30 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+
+  startPageTourOnce({
+    storageKey: 'hasSeenTour_settings',
+    isDark: isDark.value,
+    delay: 800,
+    steps: SETTINGS_TOUR_STEPS,
+  })
+  removeTourListener = onPageTourRequest(() => {
+    startPageTour({
+      storageKey: 'hasSeenTour_settings',
+      isDark: isDark.value,
+      steps: SETTINGS_TOUR_STEPS,
+    })
+  }, '/settings')
+})
+
+onBeforeUnmount(() => {
+  removeTourListener?.()
 })
 </script>
 
 <template>
   <main class="settings-page page-shell">
-    <header class="settings-hero glass-panel">
+    <header id="tour-settings-hero" class="settings-hero glass-panel">
       <p class="page-eyebrow">SYSTEM SETTINGS · READ ONLY</p>
       <h1 class="page-title">系统设置</h1>
       <p class="page-description">
@@ -47,7 +102,7 @@ onMounted(async () => {
       </p>
     </header>
 
-    <section v-loading="loading" class="settings-section">
+    <section id="tour-settings-roles" v-loading="loading" class="settings-section">
       <header class="section-heading">
         <div>
           <p class="page-eyebrow">ROLE MATRIX</p>
@@ -70,7 +125,7 @@ onMounted(async () => {
       </el-table>
     </section>
 
-    <section class="settings-section">
+    <section id="tour-settings-dicts" class="settings-section">
       <header class="section-heading">
         <div>
           <p class="page-eyebrow">DICTIONARIES</p>
@@ -98,7 +153,7 @@ onMounted(async () => {
       </div>
     </section>
 
-    <section class="settings-section">
+    <section id="tour-settings-disclaimer" class="settings-section">
       <header class="section-heading">
         <div>
           <p class="page-eyebrow">DISCLAIMER</p>

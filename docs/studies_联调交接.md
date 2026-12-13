@@ -1,6 +1,6 @@
 # 影像科检查（studies）联调交接说明
 
-> 维护人：闵娟 ｜ 更新：2026-12-10 ｜ 适用分支：`feat/studies-minjuan`
+> 维护人：闵娟 ｜ 更新：2026-12-12（杨思彤补充缴费策略决策、前端影像检查页与接口测试） ｜ 适用分支：`feat/studies-minjuan`
 > 关联：`docs/D0_接口契约.md`、`src/backend/routes/studies.py`、`docs/需求分析.md`
 
 本文档给 **杨思彤（检查申请/架构）** 与 **伍梦圆（报告/统计）** 对接用，记录已联调验证的字段、状态机与待确认事项。
@@ -27,18 +27,26 @@ POST /api/exam-orders                 （杨思彤，医生开 IMAGE/ORDERED + �
 | `POST /api/studies/from-order/{order_id}` | ADMIN/TECHNICIAN | `exam_type=IMAGE` 且 `status=ORDERED`；一申请仅一条检查；返回 `201` |
 | `POST /api/studies/{study_id}/upload` | ADMIN/TECHNICIAN | `Study` 未 `DONE`；仅 IMAGE；成功后 `Study→DONE`、`ExamOrder→EXECUTED` |
 
-错误码：`EXAM_TYPE_INVALID` / `EXAM_ORDER_STATUS_INVALID` / `STUDY_ALREADY_REGISTERED` / `STUDY_ALREADY_DONE` / `MODEL_UNAVAILABLE`。
+错误码：`EXAM_TYPE_INVALID` / `EXAM_ORDER_STATUS_INVALID` / `STUDY_ALREADY_REGISTERED` / `STUDY_ALREADY_DONE` / `MODEL_UNAVAILABLE` / `PAYMENT_REQUIRED`（未缴检查费时）。
 
-### 1.3 ⚠️ 待确认：是否要求“缴费后才能登记/上传”
+### 1.3 ✅ 已拍板：先缴费后检查（2026-12-13，全组统一）
 
-- 现状：`exam_orders.create_exam_order` 生成 `pay_status=UNPAID` 的检查费账单，但 `studies` **不校验缴费**，未缴费也能登记/上传。
-- 矛盾点：
-  - `exam_orders` 返回文案是“请患者**缴费后**到相应科室检查”；
-  - 但 D0 演示主线写的是“开检查 → 影像科 AI 筛查 → 出报告 → 收费”（收费在后）。
-- 需杨思彤/组长拍板：
-  1. **不强制**（保持现状，演示主线更顺）；或
-  2. **强制** `pay_status=PAID` 才能登记（我可在 `from-order` 增加 `UNPAID` 拦截并返回 `EXAM_UNPAID`）。
-- 我**未擅自修改**，保持与 D0 契约一致。
+- **决策**：收费是业务动作的硬前置条件。`POST /api/studies/from-order/{id}` 与
+  `POST /api/studies/{id}/upload` 在登记/上传前统一校验检查费已缴，未缴费返回
+  `400 PAYMENT_REQUIRED`；不再提供“默认不强制”的开关。
+- **单一校验**：复用 `hospital_common.require_paid_bill`，避免路由内重复判断 `pay_status`。
+- **文案**：开单提示为“请患者缴费后到相应科室检查”，前端同步提示先缴费。
+- **对闵娟**：`studies.py` 无需自行判断缴费状态，统一走 `require_paid_bill`。
+- **对伍梦圆**：`/api/system/config` 不再返回 `study_require_payment`；报告/统计按收费前置后的数据口径取数。
+
+### 1.4 前端影像检查页与测试（2026-12-12，杨思彤）
+
+- 页面：`frontend/src/views/StudiesView.vue`，路由 `/studies`，菜单“门诊业务 → 影像检查”。
+- 角色：`ADMIN` / `TECHNICIAN` 可登记、上传；`DOCTOR` 只读且仅看到自己申请对应的检查；`CASHIER` 无权限。
+- 页面能力：待登记/待上传申请、检查记录筛选分页、登记、胸片上传、AI 结果与 Grad-CAM、报告草稿状态、缴费策略提示。
+- 测试：`tests/test_api_integration.py`，用临时 SQLite 启动真实 uvicorn，覆盖收费前置（未缴拦截 → 缴费后放行）、登记上传、重复操作与 RBAC。
+- 运行：`& ".venv\Scripts\python.exe" -m unittest discover -s tests -v`（11 项通过；含 LAB/非 ORDERED 拒绝、404、非法文件、越权开单、筛选）。
+- 手工验收：真实前端已走通“开单 → 登记 → 上传 → AI 结果 → 报告草稿”，医生只读、收费员重定向 `/home`；检查详情 `ai` 现返回 `threshold`，避免重开结果弹窗阈值显示为空。
 
 ---
 

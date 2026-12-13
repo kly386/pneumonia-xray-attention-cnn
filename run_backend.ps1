@@ -1,12 +1,15 @@
 ﻿$ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
-$python = Join-Path $PSScriptRoot '.backend-venv\Scripts\python.exe'
-if (-not (Test-Path -LiteralPath $python)) {
-    $python = Join-Path $PSScriptRoot '.backend-venv\python.exe'
-}
-if (-not (Test-Path -LiteralPath $python)) {
-    throw 'Backend environment not found. Create .backend-venv and install requirements.txt first.'
+# 优先使用 .venv，其次兼容旧的 .backend-venv 环境。
+$candidates = @(
+    (Join-Path $PSScriptRoot '.venv\Scripts\python.exe'),
+    (Join-Path $PSScriptRoot '.backend-venv\python.exe'),
+    (Join-Path $PSScriptRoot '.backend-venv\Scripts\python.exe')
+)
+$python = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $python) {
+    throw 'Backend environment not found. Create .venv (or .backend-venv) and install requirements.txt first.'
 }
 
 $env:PYTHONIOENCODING = 'utf-8'

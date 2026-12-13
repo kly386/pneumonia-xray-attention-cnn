@@ -439,17 +439,16 @@ created_at
 
 ### 1. 后端环境
 
-推荐使用项目内 Python 3.12 环境：
+推荐使用项目内 Python 3.12 环境。启动脚本会自动探测：优先 `.venv`，找不到时回退到 `.backend-venv`。以下命令均在项目根目录执行：
 
 ```powershell
-cd "D:\QQ\智慧医院管理系统"
-.\.backend-venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 初始化示例数据（幂等，可重复执行）：
 
 ```powershell
-.\.backend-venv\Scripts\python.exe -m src.backend.seed_demo
+.\.venv\Scripts\python.exe -m src.backend.seed_demo
 ```
 
 启动后端：
@@ -461,20 +460,21 @@ powershell -ExecutionPolicy Bypass -File .\run_backend.ps1
 或直接运行：
 
 ```powershell
-.\.backend-venv\Scripts\python.exe -m uvicorn src.backend.main:app --host 127.0.0.1 --port 18080 --reload
+.\.venv\Scripts\python.exe -m uvicorn src.backend.main:app --host 127.0.0.1 --port 18080 --reload
 ```
+
+> 若本机只有旧的 `.backend-venv`，把上面的 `.venv\Scripts\python.exe` 换成 `.backend-venv\python.exe` 即可，两者依赖一致。
 ### 2. 前端
 
 ```powershell
-cd "D:\QQ\智慧医院管理系统\frontend"
+cd frontend
 npm install
 npm run dev
 ```
 
-或使用脚本：
+或使用脚本（在项目根目录执行）：
 
 ```powershell
-cd "D:\QQ\智慧医院管理系统"
 powershell -ExecutionPolicy Bypass -File .\run_frontend.ps1
 ```
 
@@ -529,12 +529,12 @@ admin       / 123456   （ADMIN，管理员视角：可查看全部模块）
 ```powershell
 # 示例模式（默认）：首次启动自动创建 doctor 账号，可运行 seed_demo
 $env:DATA_MODE = 'demo'
-.\.backend-venv\Scripts\python.exe -m uvicorn src.backend.main:app --host 127.0.0.1 --port 18080 --reload
-.\.backend-venv\Scripts\python.exe -m src.backend.seed_demo
+.\.venv\Scripts\python.exe -m uvicorn src.backend.main:app --host 127.0.0.1 --port 18080 --reload
+.\.venv\Scripts\python.exe -m src.backend.seed_demo
 
 # 正式模式：不创建示例账号，seed_demo 直接拒绝执行
 $env:DATA_MODE = 'formal'
-.\.backend-venv\Scripts\python.exe -m uvicorn src.backend.main:app --host 127.0.0.1 --port 18080 --reload
+.\.venv\Scripts\python.exe -m uvicorn src.backend.main:app --host 127.0.0.1 --port 18080 --reload
 ```
 
 后端通过 `GET /api/system/config` 返回 `data_mode / demo_mode / seed_demo_allowed`，前端据此控制“示例数据模式”角标显隐；`/api/health` 也包含同名字段。业务接口、鉴权和 AI 推理不受该开关影响。

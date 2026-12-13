@@ -43,6 +43,17 @@ const userStore = useUserStore()
 const systemStore = useSystemStore()
 const { isDark, toggleTheme } = useTheme()
 
+const roleTheme = computed(() => {
+  const themes = {
+    ADMIN: 'role-admin',
+    DOCTOR: 'role-doctor',
+    TECHNICIAN: 'role-technician',
+    PHARMACIST: 'role-pharmacist',
+    CASHIER: 'role-cashier',
+  }
+  return themes[userStore.role] || 'role-default'
+})
+
 onMounted(() => {
   systemStore.loadSystemConfig()
 })
@@ -329,7 +340,7 @@ function onUserCommand(command) {
 </script>
 
 <template>
-  <div class="app-layout" :class="{ 'is-sidebar-collapsed': sidebarCollapsed }">
+  <div class="app-layout" :class="[roleTheme, { 'is-sidebar-collapsed': sidebarCollapsed }]">
     <aside class="layout-sidebar glass-panel">
       <RouterLink class="brand" to="/home" aria-label="返回工作台首页">
         <span class="brand__mark">
@@ -590,6 +601,46 @@ function onUserCommand(command) {
   padding: 18px;
   gap: 0;
   overflow: hidden;
+}
+
+.role-doctor {
+  --brand: #0e7490;
+}
+
+.role-admin {
+  --brand: #6d28d9;
+}
+
+.role-technician {
+  --brand: #1d4ed8;
+}
+
+.role-pharmacist {
+  --brand: #be185d;
+}
+
+.role-cashier {
+  --brand: #b45309;
+}
+
+html.dark .role-doctor {
+  --brand: #22d3ee;
+}
+
+html.dark .role-admin {
+  --brand: #a78bfa;
+}
+
+html.dark .role-technician {
+  --brand: #60a5fa;
+}
+
+html.dark .role-pharmacist {
+  --brand: #f472b6;
+}
+
+html.dark .role-cashier {
+  --brand: #fbbf24;
 }
 
 .layout-sidebar {

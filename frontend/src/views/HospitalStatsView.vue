@@ -18,6 +18,7 @@ import {
 import { CanvasRenderer } from 'echarts/renderers'
 
 import http from '@/api/http'
+import { onPageTourRequest, startPageTour, startPageTourOnce } from '@/composables/usePageTour'
 import { useTheme } from '@/composables/useTheme'
 
 echarts.use([
@@ -44,6 +45,7 @@ const revenueRef = ref()
 let trendChart = null
 let workloadChart = null
 let revenueChart = null
+let removeTourListener = null
 
 const outpatient = computed(() => stats.value?.outpatient || {})
 const revenue = computed(() => stats.value?.revenue || {})
@@ -353,20 +355,65 @@ watch(
   },
 )
 
+const STATS_TOUR_STEPS = [
+  {
+    element: '#tour-stats-hero',
+    popover: {
+      title: '统计看板',
+      description: '汇总全院门诊、收入、检查、AI 使用与报告发布数据。',
+    },
+  },
+  {
+    element: '#tour-stats-kpis',
+    popover: {
+      title: '核心指标',
+      description: '快速查看门诊量、已缴金额、AI 阳性率与 AI 采纳率。',
+    },
+  },
+  {
+    element: '#tour-stats-summary',
+    popover: {
+      title: '业务概况',
+      description: '查看影像检查、检验结果和报告草稿/发布的实时数量。',
+    },
+  },
+  {
+    element: '#tour-stats-charts',
+    popover: {
+      title: '趋势与构成',
+      description: '通过 7 日趋势、科室工作量和收入构成分析运营情况。',
+    },
+  },
+]
+
 onMounted(() => {
   loadStats()
   window.addEventListener('resize', resizeCharts)
+  startPageTourOnce({
+    storageKey: 'hasSeenTour_hospital_stats',
+    isDark: isDark.value,
+    delay: 900,
+    steps: STATS_TOUR_STEPS,
+  })
+  removeTourListener = onPageTourRequest(() => {
+    startPageTour({
+      storageKey: 'hasSeenTour_hospital_stats',
+      isDark: isDark.value,
+      steps: STATS_TOUR_STEPS,
+    })
+  }, '/hospital-stats')
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', resizeCharts)
+  removeTourListener?.()
   disposeCharts()
 })
 </script>
 
 <template>
   <main class="stats-page page-shell">
-    <header class="stats-heading">
+    <header id="tour-stats-hero" class="stats-heading">
       <div>
         <p class="page-eyebrow">HOSPITAL ANALYTICS</p>
         <h1 class="page-title">统计看板</h1>
@@ -387,7 +434,7 @@ onBeforeUnmount(() => {
       <el-button size="small" @click="loadStats()">重新加载</el-button>
     </div>
 
-    <section class="stats-kpis">
+    <section id="tour-stats-kpis" class="stats-kpis">
       <article class="kpi-card glass-panel">
         <span class="kpi-icon kpi-icon--brand"><el-icon><UserFilled /></el-icon></span>
         <div>
@@ -422,13 +469,13 @@ onBeforeUnmount(() => {
       </article>
     </section>
 
-    <section class="stats-secondary">
+    <section id="tour-stats-summary" class="stats-secondary">
       <span>影像检查：{{ exams.image_studies || 0 }} 例（已完成 {{ exams.image_done || 0 }}）</span>
       <span>检验结果：{{ exams.lab_results || 0 }} 条</span>
       <span>报告：{{ reports.total || 0 }} 份（草稿 {{ reports.draft || 0 }} · 已发布 {{ reports.published || 0 }}）</span>
     </section>
 
-    <div class="charts-grid">
+    <div id="tour-stats-charts" class="charts-grid">
       <section class="chart-card glass-panel">
         <header class="chart-header">
           <div>
